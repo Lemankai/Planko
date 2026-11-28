@@ -1,0 +1,25 @@
+@layer app-styles {
+  .login-wrapper {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    background: var(--p-surface-ground);
+  }
+
+  .login-card {
+    width: 100%;
+    max-width: 400px;
+  }
+
+  .field {
+    margin-bottom: 1rem;
+
+    label {
+      display: block;
+      margin-bottom: 0.5rem;
+      font-weight: 500;
+      color: var(--p-text-color);
+    }
+  }
+}

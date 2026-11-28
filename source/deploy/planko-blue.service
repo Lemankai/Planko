@@ -1,0 +1,46 @@
+# Planko API — slot blue.
+#
+# To jest WERSJA REFERENCYJNA (źródło prawdy w repo). Identyczną jednostkę
+# generuje create-app.sh przy zakładaniu aplikacji. Jeśli zmienisz ten plik,
+# zaktualizuj jednostkę na serwerze jako root/leman:
+#   sudo cp deploy/planko-blue.service /etc/systemd/system/planko-blue.service
+#   sudo systemctl daemon-reload
+#
+# Port slotu jest ustawiany przez /opt/planko/config/.env.blue (ładowany ostatni).
+
+[Unit]
+Description=planko API (blue)
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=planko
+Group=planko
+# WorkingDirectory MUSI zawierać katalog migrations/ — backend migruje przy starcie
+# i czyta migracje ze ścieżki względnej "file://migrations".
+WorkingDirectory=/opt/planko/repo/backend
+EnvironmentFile=/opt/planko/config/.env
+EnvironmentFile=-/opt/planko/config/.env.blue
+ExecStart=/opt/planko/bin/planko-blue
+ExecStop=/bin/kill -SIGTERM $MAINPID
+TimeoutStopSec=20
+Restart=on-failure
+RestartSec=5
+StateDirectory=planko
+Environment=HOME=/var/lib/planko
+Environment=XDG_CACHE_HOME=/var/lib/planko/.cache
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+# Logi do journald (podgląd: journalctl -u planko-blue -f)
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=planko-blue
+
+[Install]
+WantedBy=multi-user.target

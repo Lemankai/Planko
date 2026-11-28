@@ -1,0 +1,3126 @@
+diff --git a/.env.example b/.env.example
+index e1a95dd..4dbc717 100644
+--- a/.env.example
++++ b/.env.example
+@@ -7,7 +7,8 @@ DB_PASSWORD=changeme
+ DB_SSLMODE=disable
+ 
+ # Auth
+-API_KEY=changeme-api-key
++# Note: Agent authentication now uses DB-backed tokens created via the UI at /settings/api-tokens
++# The static API_KEY is no longer used — remove it from any existing .env files
+ JWT_SECRET=changeme-jwt-secret
+ ADMIN_EMAIL=admin@taskboard.local
+ ADMIN_PASSWORD=changeme
+diff --git a/.planning/STATE.md b/.planning/STATE.md
+index b312bc7..c1c37db 100644
+--- a/.planning/STATE.md
++++ b/.planning/STATE.md
+@@ -3,8 +3,8 @@ gsd_state_version: 1.0
+ milestone: v1.2
+ milestone_name: UX Overhaul
+ status: Ready to execute
+-stopped_at: Completed quick task 260528-jlv (rename brand from TaskBoard to Planko)
+-last_updated: "2026-05-28T12:15:10.085Z"
++stopped_at: Completed quick task 260528-lg4 (API token system)
++last_updated: "2026-05-28T13:43:59.450Z"
+ progress:
+   total_phases: 2
+   completed_phases: 1
+@@ -164,6 +164,8 @@ Recent decisions affecting current work:
+ - [quick-260527-h71]: quick-edit diff support deferred — quick-edit has no custom field infrastructure at all; diff accessible via task-detail only
+ - [quick-260527-isq]: entity_id TODO chosen (not code change) — no migration renames task_id to entity_id in 000001-000008; comment marks future migration point
+ - [quick-260527-isq]: stats computed hybrid — backend diffMeta when latest version, local regex parse fallback for older versions
++- [Phase quick-260528-lg4]: AuthMiddleware accepts TokenValidator interface instead of static string — DB-backed token auth, no circular import
++- [Phase quick-260528-lg4]: TokenHash has json:"-" on APIToken — hash never serialized to clients; one-time plaintext returned only in CreateTokenResult
+ 
+ ### Roadmap Evolution
+ 
+@@ -190,6 +192,7 @@ None yet.
+ | 260527-peg | Zmodyfikuj skill /planko-api i wprowadz mu do kontekstu informacje o tym, ze istnieje cos takiego jak diff. | 2026-05-27 | - | [260527-peg-zmodyfikuj-skill-planko-api-i-wprowadz-m](./quick/260527-peg-zmodyfikuj-skill-planko-api-i-wprowadz-m/) |
+ | 260527-pur | AI Agent Workflow — 8 statuses, CR rounds, REVIEW_LOOP auto-label, markdown versioning, priority sort, /versions alias | 2026-05-27 | 4bfb34a | [260527-pur-ai-agent-workflow-statusy-cr-rounds-auto](./quick/260527-pur-ai-agent-workflow-statusy-cr-rounds-auto/) |
+ | 260528-jlv | Rename project from TaskBoard to Planko everywhere, add global YAML config for project name | 2026-05-28 | 129daec | [260528-jlv-rename-project-from-taskboard-to-planko-](./quick/260528-jlv-rename-project-from-taskboard-to-planko-/) |
++| 260528-lg4 | Dodaj mechanizm API Tokenów do projektu Planko | 2026-05-28 | 8eacaeb | [260528-lg4-dodaj-mechanizm-api-token-w-do-projektu-](./quick/260528-lg4-dodaj-mechanizm-api-token-w-do-projektu-/) |
+ 
+ ### Blockers/Concerns
+ 
+@@ -227,6 +230,7 @@ None.
+ 
+ ## Session Continuity
+ 
+-Last session: 2026-05-28T12:15:10.080Z
+-Stopped at: Completed quick task 260528-jlv (rename brand from TaskBoard to Planko)
++Last session: 2026-05-28T13:43:50.855Z
++Last activity: 2026-05-28 - Completed quick task 260528-lg4: Dodaj mechanizm API Tokenów do projektu Planko
++Stopped at: Completed quick task 260528-lg4 (API token system)
+ Resume file: None
+diff --git a/.planning/quick/260528-lg4-dodaj-mechanizm-api-token-w-do-projektu-/260528-lg4-SUMMARY.md b/.planning/quick/260528-lg4-dodaj-mechanizm-api-token-w-do-projektu-/260528-lg4-SUMMARY.md
+new file mode 100644
+index 0000000..f3da2f1
+--- /dev/null
++++ b/.planning/quick/260528-lg4-dodaj-mechanizm-api-token-w-do-projektu-/260528-lg4-SUMMARY.md
+@@ -0,0 +1,108 @@
++---
++phase: quick-260528-lg4
++plan: "01"
++subsystem: auth
++tags: [api-tokens, auth, backend, frontend, db-backed]
++dependency_graph:
++  requires: []
++  provides: [api-token-crud, db-backed-token-auth, token-scoping]
++  affects: [auth-middleware, agent-auth, frontend-nav]
++tech_stack:
++  added:
++    - crypto/sha256 + crypto/rand for token generation/hashing
++    - base64.RawURLEncoding for token encoding
++  patterns:
++    - DB-backed token lookup replaces static string comparison in AuthMiddleware
++    - TokenValidator interface in middleware package avoids circular imports
++    - CreateTokenResult struct carries one-time plaintext returned from Create/Regenerate
++    - TouchLastUsed fired async via goroutine (fire-and-forget, detached context)
++key_files:
++  created:
++    - backend/migrations/000010_api_tokens.up.sql
++    - backend/migrations/000010_api_tokens.down.sql
++    - backend/internal/domain/models/api_token.go
++    - backend/internal/domain/ports/api_token_repository.go
++    - backend/internal/repository/api_token_repository.go
++    - backend/internal/service/api_token_service.go
++    - backend/internal/service/api_token_service_test.go
++    - backend/internal/handler/api_token_handler.go
++    - backend/internal/handler/api_token_handler_test.go
++    - frontend/src/app/core/models/api-token.ts
++    - frontend/src/app/core/services/api-token.service.ts
++    - frontend/src/app/core/services/api-token.service.spec.ts
++    - frontend/src/app/features/projects/api-tokens/api-tokens.component.ts
++    - frontend/src/app/features/projects/api-tokens/api-tokens.component.spec.ts
++  modified:
++    - backend/internal/domain/errors.go
++    - backend/internal/middleware/auth.go
++    - backend/internal/middleware/auth_test.go
++    - backend/internal/handler/custom_field_handler_test.go
++    - backend/internal/config/config.go
++    - backend/internal/config/config_test.go
++    - backend/cmd/server/main.go
++    - frontend/src/app/features/projects/projects.routes.ts
++    - frontend/src/app/app.routes.ts
++    - frontend/src/app/layout/app-shell/app-shell.component.html
++    - .env.example
++decisions:
++  - AuthMiddleware now accepts TokenValidator interface instead of string API_KEY — avoids circular import while enabling DB-backed auth
++  - TokenHash has json:"-" tag on APIToken struct — hash never leaves the server boundary
++  - TouchLastUsed fires in a detached goroutine with context.Background() — request cancellation does not abort the last_used_at update
++  - requireJWT guard at top of every management handler — checks GetChangedBy(ctx)=="api" and returns 403 immediately
++  - alwaysRejectValidator stub added to custom_field_handler_test to fix broken test after middleware signature change
++metrics:
++  duration: ~35 min
++  completed: "2026-05-28"
++  tasks: 3
++  files: 21
++---
++
++# Phase quick-260528-lg4 Plan 01: API Token System Summary
++
++**One-liner:** DB-backed SHA-256-hashed API tokens with global/project scope, JWT-only management endpoints, and Angular UI with one-time plaintext modal.
++
++## What Was Built
++
++Replaced the single static `API_KEY` environment variable with a full database-backed API token system:
++
++**Backend:**
++- Migration `000010_api_tokens` creates `api_tokens` table with scope CHECK constraint, `chk_project_scope` CHECK (global=NULL project_id, project=non-NULL), partial index for fast hash lookup, ON DELETE CASCADE from projects
++- `APIToken` model with `GenerateToken`/`HashToken`/`IsExpired` helpers; `TokenHash` has `json:"-"` (never serialized)
++- `APITokenRepository` with `FindActiveByHash` (hash lookup), `TouchLastUsed`, `Deactivate`
++- `APITokenService` implementing `APITokenServicer` + `TokenValidator` interfaces; `Create`/`Regenerate` return a `CreateTokenResult` with one-time plaintext; `ValidateToken` hashes input → DB lookup → expiry check → async `TouchLastUsed`; `AuthorizeProject` enforces global vs project scope
++- `AuthMiddleware` rewritten to accept `TokenValidator` interface (no more static key comparison), stores resolved token in context via `SetAuthToken`/`GetAuthToken`
++- `APITokenHandler` with JWT-only guard (`requireJWT`): Create, List, GetByID, Delete, Regenerate, ListForProject — all return 403 for `changed_by=="api"` callers
++- `main.go` wired: `apiTokenRepo → apiTokenSvc → apiTokenHandler`, `AuthMiddleware(apiTokenSvc, cfg.JWTSecret)`, 6 routes registered
++- `config.go`: `APIKey` field and `required["API_KEY"]` removed
++
++**Frontend:**
++- `ApiToken` model + `CreateApiTokenRequest` + `ApiTokenWithSecret` interfaces
++- `ApiTokenService`: `list`/`listForProject`/`create`/`regenerate`/`delete` with `ListResponse<T>` mapping
++- `ApiTokensComponent`: OnPush, Signals, `@if/@for`/`track`, PrimeNG table with inactive-row CSS class (opacity + strikethrough), expired badge (p-tag danger), create form with scope dropdown + optional datepicker, one-time token dialog (`[dismissableMask]="false"` + `[closeOnEscape]="false"`), confirm dialogs for delete/regenerate
++- Routes: `/settings/api-tokens` (global, under AppShell guard) and `/projects/:slug/settings/api-tokens` (project-scoped)
++- Sidebar: global "API Tokens" link (pi pi-key) + per-project nested "API Tokens" link
++
++## Test Results
++
++- Backend: all existing + new tests pass (`go test ./...`)
++  - `api_token_service_test.go`: Create (prefix/hash/scope validation), ValidateToken (valid/expired/notfound), AuthorizeProject (global/project), Regenerate (deactivation + new token)
++  - `auth_test.go`: valid DB token → 200 api, inactive/expired/unknown → 401, JWT path unchanged
++  - `api_token_handler_test.go`: happy paths + 403 for api callers on all 5 endpoints
++- Frontend: 14 specs pass (service URL/method, component render/create/modal/isExpired)
++
++## Deviations from Plan
++
++### Auto-fixed Issues
++
++**1. [Rule 3 - Blocking] custom_field_handler_test.go used old AuthMiddleware(string, string) signature**
++- **Found during:** Task 2
++- **Issue:** After rewriting `AuthMiddleware` to accept `TokenValidator` interface, existing test at line 116 passed `"test-api-key"` string which no longer satisfies the interface
++- **Fix:** Added `alwaysRejectValidator` stub struct in test file; replaced `AuthMiddleware("test-api-key", ...)` with `AuthMiddleware(alwaysRejectValidator{}, ...)`
++- **Files modified:** `backend/internal/handler/custom_field_handler_test.go`
++- **Commit:** da57ab0
++
++## Known Stubs
++
++None — all token operations are fully wired to the DB layer and frontend HTTP client.
++
++## Self-Check: PASSED
+diff --git a/backend/cmd/server/main.go b/backend/cmd/server/main.go
+index e094593..59ef918 100644
+--- a/backend/cmd/server/main.go
++++ b/backend/cmd/server/main.go
+@@ -42,7 +42,7 @@ import (
+ // @securityDefinitions.apikey  ApiKeyAuth
+ // @in                          header
+ // @name                        X-API-Key
+-// @description                 Static API key from .env — used by AI agents. Sets changed_by=api in task history.
++// @description                 DB-backed API token (created via UI) — used by AI agents. Sets changed_by=api in task history.
+ //
+ // @securityDefinitions.apikey  BearerAuth
+ // @in                          header
+@@ -95,12 +95,14 @@ func main() {
+ 	labelRepo := repository.NewLabelRepository(db)
+ 	cfRepo := repository.NewCustomFieldRepository(db)
+ 	depRepo := repository.NewTaskDependencyRepository(db)
++	apiTokenRepo := repository.NewAPITokenRepository(db)
+ 
+ 	projectSvc := service.NewProjectService(projectRepo)
+ 	milestoneSvc := service.NewMilestoneService(milestoneRepo, projectRepo, cfRepo)
+ 	taskSvc := service.NewTaskService(taskRepo, projectRepo, cfRepo, depRepo, labelRepo, db)
+ 	labelSvc := service.NewLabelService(labelRepo, taskRepo, projectRepo)
+ 	cfSvc := service.NewCustomFieldService(cfRepo, taskRepo, milestoneRepo, projectRepo, db)
++	apiTokenSvc := service.NewAPITokenService(apiTokenRepo, projectRepo)
+ 
+ 	projectHandler := handler.NewProjectHandler(projectSvc)
+ 	milestoneHandler := handler.NewMilestoneHandler(milestoneSvc, cfSvc)
+@@ -109,6 +111,7 @@ func main() {
+ 	labelHandler := handler.NewLabelHandler(labelSvc)
+ 	cfHandler := handler.NewCustomFieldHandler(cfSvc)
+ 	depHandler := handler.NewTaskDependencyHandler(taskSvc)
++	apiTokenHandler := handler.NewAPITokenHandler(apiTokenSvc)
+ 
+ 	r := chi.NewRouter()
+ 
+@@ -126,7 +129,7 @@ func main() {
+ 	}
+ 
+ 	r.Group(func(r chi.Router) {
+-		r.Use(mw.AuthMiddleware(cfg.APIKey, cfg.JWTSecret))
++		r.Use(mw.AuthMiddleware(apiTokenSvc, cfg.JWTSecret))
+ 
+ 		// Projects
+ 		r.Get("/api/v1/projects", projectHandler.List)
+@@ -143,6 +146,14 @@ func main() {
+ 		r.Delete("/api/v1/milestones/{id}", milestoneHandler.Delete)
+ 		r.Put("/api/v1/milestones/{id}/custom-fields", milestoneHandler.SetCustomFields)
+ 
++		// API Tokens
++		r.Post("/api/v1/api-tokens", apiTokenHandler.Create)
++		r.Get("/api/v1/api-tokens", apiTokenHandler.List)
++		r.Get("/api/v1/api-tokens/{id}", apiTokenHandler.GetByID)
++		r.Delete("/api/v1/api-tokens/{id}", apiTokenHandler.Delete)
++		r.Post("/api/v1/api-tokens/{id}/regenerate", apiTokenHandler.Regenerate)
++		r.Get("/api/v1/projects/{id}/api-tokens", apiTokenHandler.ListForProject)
++
+ 		// Labels
+ 		r.Get("/api/v1/projects/{id}/labels", labelHandler.ListForProject)
+ 		r.Post("/api/v1/projects/{id}/labels", labelHandler.Create)
+diff --git a/backend/internal/config/config.go b/backend/internal/config/config.go
+index 2f378cd..950fa17 100644
+--- a/backend/internal/config/config.go
++++ b/backend/internal/config/config.go
+@@ -13,7 +13,6 @@ type Config struct {
+ 	DBUser     string
+ 	DBPassword string
+ 	DBSSLMode  string
+-	APIKey     string
+ 	JWTSecret  string
+ 	AdminEmail string
+ 	AdminPass  string
+@@ -31,7 +30,6 @@ func Load() (*Config, error) {
+ 		DBUser:     os.Getenv("DB_USER"),
+ 		DBPassword: os.Getenv("DB_PASSWORD"),
+ 		DBSSLMode:  getEnvOrDefault("DB_SSLMODE", "disable"),
+-		APIKey:     os.Getenv("API_KEY"),
+ 		JWTSecret:  os.Getenv("JWT_SECRET"),
+ 		AdminEmail: os.Getenv("ADMIN_EMAIL"),
+ 		AdminPass:  os.Getenv("ADMIN_PASSWORD"),
+@@ -47,7 +45,6 @@ func Load() (*Config, error) {
+ 		{"DB_NAME", c.DBName},
+ 		{"DB_USER", c.DBUser},
+ 		{"DB_PASSWORD", c.DBPassword},
+-		{"API_KEY", c.APIKey},
+ 		{"JWT_SECRET", c.JWTSecret},
+ 		{"ADMIN_EMAIL", c.AdminEmail},
+ 		{"ADMIN_PASSWORD", c.AdminPass},
+diff --git a/backend/internal/config/config_test.go b/backend/internal/config/config_test.go
+index 7dfe75e..bd30189 100644
+--- a/backend/internal/config/config_test.go
++++ b/backend/internal/config/config_test.go
+@@ -13,7 +13,6 @@ var allVars = map[string]string{
+ 	"DB_USER":        "testuser",
+ 	"DB_PASSWORD":    "testpass",
+ 	"DB_SSLMODE":     "disable",
+-	"API_KEY":        "testapikey",
+ 	"JWT_SECRET":     "testjwtsecret",
+ 	"ADMIN_EMAIL":    "admin@test.com",
+ 	"ADMIN_PASSWORD": "adminpass",
+@@ -29,7 +28,7 @@ func setEnv(vars map[string]string) {
+ func clearEnv() {
+ 	keys := []string{
+ 		"DB_HOST", "DB_PORT", "DB_NAME", "DB_USER", "DB_PASSWORD",
+-		"DB_SSLMODE", "API_KEY", "JWT_SECRET", "ADMIN_EMAIL", "ADMIN_PASSWORD", "PORT",
++		"DB_SSLMODE", "JWT_SECRET", "ADMIN_EMAIL", "ADMIN_PASSWORD", "PORT",
+ 	}
+ 	for _, k := range keys {
+ 		os.Unsetenv(k)
+@@ -60,9 +59,6 @@ func TestLoad_AllSet(t *testing.T) {
+ 	if cfg.DBPassword != "testpass" {
+ 		t.Errorf("DBPassword = %q, want %q", cfg.DBPassword, "testpass")
+ 	}
+-	if cfg.APIKey != "testapikey" {
+-		t.Errorf("APIKey = %q, want %q", cfg.APIKey, "testapikey")
+-	}
+ 	if cfg.JWTSecret != "testjwtsecret" {
+ 		t.Errorf("JWTSecret = %q, want %q", cfg.JWTSecret, "testjwtsecret")
+ 	}
+@@ -77,7 +73,7 @@ func TestLoad_AllSet(t *testing.T) {
+ func TestLoad_MissingRequired(t *testing.T) {
+ 	requiredVars := []string{
+ 		"DB_HOST", "DB_NAME", "DB_USER", "DB_PASSWORD",
+-		"API_KEY", "JWT_SECRET", "ADMIN_EMAIL", "ADMIN_PASSWORD",
++		"JWT_SECRET", "ADMIN_EMAIL", "ADMIN_PASSWORD",
+ 	}
+ 
+ 	for _, missing := range requiredVars {
+diff --git a/backend/internal/domain/errors.go b/backend/internal/domain/errors.go
+index 7578aa3..7031621 100644
+--- a/backend/internal/domain/errors.go
++++ b/backend/internal/domain/errors.go
+@@ -10,4 +10,11 @@ var (
+ 	ErrSelfDependency     = errors.New("task cannot depend on itself")
+ 	ErrCircularDependency = errors.New("dependency would create a cycle")
+ 	ErrDependencyExists   = errors.New("dependency already exists")
++
++	// API token errors
++	ErrTokenNotFound             = errors.New("api token not found")
++	ErrTokenExpired              = errors.New("api token has expired")
++	ErrTokenInactive             = errors.New("api token is inactive")
++	ErrProjectAccessDenied       = errors.New("token does not have access to this project")
++	ErrTokenManagementForbidden  = errors.New("api tokens cannot manage other tokens")
+ )
+diff --git a/backend/internal/domain/models/api_token.go b/backend/internal/domain/models/api_token.go
+new file mode 100644
+index 0000000..35e6f82
+--- /dev/null
++++ b/backend/internal/domain/models/api_token.go
+@@ -0,0 +1,73 @@
++package models
++
++import (
++	"crypto/rand"
++	"crypto/sha256"
++	"encoding/base64"
++	"encoding/hex"
++	"fmt"
++	"time"
++
++	"github.com/google/uuid"
++)
++
++const (
++	ScopeGlobal  = "global"
++	ScopeProject = "project"
++)
++
++// APIToken represents a database-backed API token for authenticating agents.
++type APIToken struct {
++	ID          uuid.UUID  `db:"id"            json:"id"`
++	Name        string     `db:"name"          json:"name"`
++	TokenHash   string     `db:"token_hash"    json:"-"` // never serialized
++	TokenPrefix string     `db:"token_prefix"  json:"token_prefix"`
++	Scope       string     `db:"scope"         json:"scope"`
++	ProjectID   *uuid.UUID `db:"project_id"    json:"project_id"`
++	IsActive    bool       `db:"is_active"     json:"is_active"`
++	ExpiresAt   *time.Time `db:"expires_at"    json:"expires_at"`
++	LastUsedAt  *time.Time `db:"last_used_at"  json:"last_used_at"`
++	CreatedAt   time.Time  `db:"created_at"    json:"created_at"`
++	CreatedBy   string     `db:"created_by"    json:"created_by"`
++}
++
++// IsExpired returns true when the token has passed its expiry time.
++// Tokens with nil ExpiresAt never expire.
++func (t *APIToken) IsExpired() bool {
++	if t.ExpiresAt == nil {
++		return false
++	}
++	return time.Now().After(*t.ExpiresAt)
++}
++
++// GenerateToken creates a new plaintext token, its SHA-256 hash, and its prefix.
++// Format: plk_ + (g_ if global, p_ if project) + base64url(48 random bytes).
++// Returns (plaintext, hash, prefix, error).
++func GenerateToken(scope string) (plaintext, hash, prefix string, err error) {
++	b := make([]byte, 48)
++	if _, err = rand.Read(b); err != nil {
++		return "", "", "", fmt.Errorf("generate token random bytes: %w", err)
++	}
++
++	var scopeIndicator string
++	switch scope {
++	case ScopeGlobal:
++		scopeIndicator = "g_"
++	case ScopeProject:
++		scopeIndicator = "p_"
++	default:
++		return "", "", "", fmt.Errorf("unknown token scope: %s", scope)
++	}
++
++	plaintext = "plk_" + scopeIndicator + base64.RawURLEncoding.EncodeToString(b)
++	hash = HashToken(plaintext)
++	prefix = plaintext[:8]
++	return plaintext, hash, prefix, nil
++}
++
++// HashToken returns the lowercase hex SHA-256 hash of the given plaintext.
++// This is the deterministic function used for DB lookups.
++func HashToken(plaintext string) string {
++	sum := sha256.Sum256([]byte(plaintext))
++	return hex.EncodeToString(sum[:])
++}
+diff --git a/backend/internal/domain/ports/api_token_repository.go b/backend/internal/domain/ports/api_token_repository.go
+new file mode 100644
+index 0000000..1ee000a
+--- /dev/null
++++ b/backend/internal/domain/ports/api_token_repository.go
+@@ -0,0 +1,40 @@
++package ports
++
++import (
++	"context"
++
++	"github.com/google/uuid"
++	"taskboard/internal/domain/models"
++)
++
++// APITokenRepository defines the persistence contract for API tokens.
++type APITokenRepository interface {
++	// Create inserts a new API token.
++	Create(ctx context.Context, t *models.APIToken) error
++
++	// List returns all tokens ordered by created_at DESC.
++	List(ctx context.Context) ([]models.APIToken, error)
++
++	// ListByProject returns all tokens scoped to a specific project.
++	ListByProject(ctx context.Context, projectID uuid.UUID) ([]models.APIToken, error)
++
++	// GetByID fetches a single token by UUID.
++	// Returns domain.ErrNotFound if no row exists.
++	GetByID(ctx context.Context, id uuid.UUID) (*models.APIToken, error)
++
++	// FindActiveByHash returns the active token matching the given SHA-256 hash.
++	// Returns domain.ErrNotFound if no active token matches.
++	FindActiveByHash(ctx context.Context, hash string) (*models.APIToken, error)
++
++	// Delete hard-deletes a token.
++	// Returns domain.ErrNotFound if the token does not exist.
++	Delete(ctx context.Context, id uuid.UUID) error
++
++	// Deactivate sets is_active=false for the given token.
++	// Returns domain.ErrNotFound if the token does not exist.
++	Deactivate(ctx context.Context, id uuid.UUID) error
++
++	// TouchLastUsed sets last_used_at=NOW() for the given token.
++	// Errors are intentionally ignored by callers (fire-and-forget).
++	TouchLastUsed(ctx context.Context, id uuid.UUID) error
++}
+diff --git a/backend/internal/handler/api_token_handler.go b/backend/internal/handler/api_token_handler.go
+new file mode 100644
+index 0000000..75a3ddb
+--- /dev/null
++++ b/backend/internal/handler/api_token_handler.go
+@@ -0,0 +1,360 @@
++package handler
++
++import (
++	"encoding/json"
++	"errors"
++	"log/slog"
++	"net/http"
++	"time"
++
++	"github.com/go-chi/chi/v5"
++	"github.com/google/uuid"
++	domain "taskboard/internal/domain"
++	"taskboard/internal/domain/models"
++	"taskboard/internal/middleware"
++	"taskboard/internal/service"
++)
++
++// APITokenHandler handles HTTP requests for API token management endpoints.
++// All management endpoints are JWT-only — agent (X-API-Key) callers receive 403.
++type APITokenHandler struct {
++	svc service.APITokenServicer
++}
++
++// NewAPITokenHandler creates a new APITokenHandler.
++func NewAPITokenHandler(svc service.APITokenServicer) *APITokenHandler {
++	return &APITokenHandler{svc: svc}
++}
++
++// createAPITokenRequest is the request body for POST /api-tokens.
++type createAPITokenRequest struct {
++	Name      string     `json:"name"`
++	Scope     string     `json:"scope"`
++	ProjectID *string    `json:"project_id,omitempty"`
++	ExpiresAt *time.Time `json:"expires_at,omitempty"`
++}
++
++// apiTokenResponse wraps an APIToken for list/get responses (no plaintext).
++// We use the models.APIToken directly since TokenHash has json:"-".
++
++// createAPITokenResponse includes the one-time plaintext.
++type createAPITokenResponse struct {
++	ID          uuid.UUID  `json:"id"`
++	Name        string     `json:"name"`
++	TokenPrefix string     `json:"token_prefix"`
++	Scope       string     `json:"scope"`
++	ProjectID   *uuid.UUID `json:"project_id"`
++	IsActive    bool       `json:"is_active"`
++	ExpiresAt   *time.Time `json:"expires_at"`
++	LastUsedAt  *time.Time `json:"last_used_at"`
++	CreatedAt   time.Time  `json:"created_at"`
++	CreatedBy   string     `json:"created_by"`
++	Token       string     `json:"token"` // one-time plaintext
++}
++
++// requireJWT guards management endpoints — returns 403 if caller is an API token.
++func requireJWT(w http.ResponseWriter, r *http.Request) bool {
++	if middleware.GetChangedBy(r.Context()) == "api" {
++		writeError(w, http.StatusForbidden, "TOKEN_MANAGEMENT_FORBIDDEN", "API tokens cannot manage tokens")
++		return false
++	}
++	return true
++}
++
++// Create handles POST /api/v1/api-tokens
++//
++// @Summary      Create API token
++// @Description  Creates a new DB-backed API token. Returns the plaintext exactly once. JWT-only endpoint.
++// @Tags         APITokens
++// @Accept       json
++// @Produce      json
++// @Param        body  body      createAPITokenRequest  true  "Token payload"
++// @Success      201   {object}  createAPITokenResponse
++// @Failure      400   {object}  errorResponse
++// @Failure      401   {object}  errorResponse
++// @Failure      403   {object}  errorResponse
++// @Failure      422   {object}  errorResponse
++// @Failure      500   {object}  errorResponse
++// @Security     BearerAuth
++// @Router       /api-tokens  [post]
++func (h *APITokenHandler) Create(w http.ResponseWriter, r *http.Request) {
++	if !requireJWT(w, r) {
++		return
++	}
++
++	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
++	var req createAPITokenRequest
++	dec := json.NewDecoder(r.Body)
++	dec.DisallowUnknownFields()
++	if err := dec.Decode(&req); err != nil {
++		writeError(w, http.StatusBadRequest, "BAD_REQUEST", err.Error())
++		return
++	}
++
++	if req.Name == "" {
++		writeError(w, http.StatusUnprocessableEntity, "VALIDATION_ERROR", "name is required")
++		return
++	}
++	if req.Scope == "" {
++		writeError(w, http.StatusUnprocessableEntity, "VALIDATION_ERROR", "scope is required")
++		return
++	}
++
++	svcReq := service.CreateTokenRequest{
++		Name:      req.Name,
++		Scope:     req.Scope,
++		ExpiresAt: req.ExpiresAt,
++		CreatedBy: middleware.GetChangedBy(r.Context()),
++	}
++	if req.ProjectID != nil {
++		pid, err := uuid.Parse(*req.ProjectID)
++		if err != nil {
++			writeError(w, http.StatusBadRequest, "BAD_REQUEST", "invalid project_id")
++			return
++		}
++		svcReq.ProjectID = &pid
++	}
++
++	result, err := h.svc.Create(r.Context(), svcReq)
++	if err != nil {
++		if errors.Is(err, domain.ErrNotFound) {
++			writeError(w, http.StatusNotFound, "NOT_FOUND", "Project not found")
++			return
++		}
++		writeError(w, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err.Error())
++		return
++	}
++
++	t := result.Token
++	writeJSON(w, http.StatusCreated, createAPITokenResponse{
++		ID:          t.ID,
++		Name:        t.Name,
++		TokenPrefix: t.TokenPrefix,
++		Scope:       t.Scope,
++		ProjectID:   t.ProjectID,
++		IsActive:    t.IsActive,
++		ExpiresAt:   t.ExpiresAt,
++		LastUsedAt:  t.LastUsedAt,
++		CreatedAt:   t.CreatedAt,
++		CreatedBy:   t.CreatedBy,
++		Token:       result.Plaintext,
++	})
++}
++
++// List handles GET /api/v1/api-tokens
++//
++// @Summary      List all API tokens
++// @Description  Returns all API tokens (global list). JWT-only endpoint.
++// @Tags         APITokens
++// @Produce      json
++// @Success      200  {object}  object
++// @Failure      401  {object}  errorResponse
++// @Failure      403  {object}  errorResponse
++// @Failure      500  {object}  errorResponse
++// @Security     BearerAuth
++// @Router       /api-tokens  [get]
++func (h *APITokenHandler) List(w http.ResponseWriter, r *http.Request) {
++	if !requireJWT(w, r) {
++		return
++	}
++
++	tokens, err := h.svc.List(r.Context())
++	if err != nil {
++		slog.ErrorContext(r.Context(), "failed to list api tokens", "error", err)
++		writeError(w, http.StatusInternalServerError, "INTERNAL_ERROR", "Failed to list tokens")
++		return
++	}
++
++	if tokens == nil {
++		tokens = []models.APIToken{}
++	}
++
++	resp := listResponse[models.APIToken]{
++		Data: tokens,
++		Pagination: paginationMeta{
++			Total:  len(tokens),
++			Limit:  0,
++			Offset: 0,
++		},
++	}
++	writeJSON(w, http.StatusOK, resp)
++}
++
++// GetByID handles GET /api/v1/api-tokens/{id}
++//
++// @Summary      Get API token
++// @Description  Returns a single API token by UUID. JWT-only endpoint.
++// @Tags         APITokens
++// @Produce      json
++// @Param        id  path      string  true  "Token UUID"
++// @Success      200  {object}  models.APIToken
++// @Failure      400  {object}  errorResponse
++// @Failure      401  {object}  errorResponse
++// @Failure      403  {object}  errorResponse
++// @Failure      404  {object}  errorResponse
++// @Failure      500  {object}  errorResponse
++// @Security     BearerAuth
++// @Router       /api-tokens/{id}  [get]
++func (h *APITokenHandler) GetByID(w http.ResponseWriter, r *http.Request) {
++	if !requireJWT(w, r) {
++		return
++	}
++
++	id, err := uuid.Parse(chi.URLParam(r, "id"))
++	if err != nil {
++		writeError(w, http.StatusBadRequest, "BAD_REQUEST", "Invalid token ID")
++		return
++	}
++
++	t, err := h.svc.GetByID(r.Context(), id)
++	if err != nil {
++		if errors.Is(err, domain.ErrTokenNotFound) || errors.Is(err, domain.ErrNotFound) {
++			writeError(w, http.StatusNotFound, "NOT_FOUND", "Token not found")
++			return
++		}
++		slog.ErrorContext(r.Context(), "failed to get api token", "error", err, "token_id", id)
++		writeError(w, http.StatusInternalServerError, "INTERNAL_ERROR", "Failed to get token")
++		return
++	}
++
++	writeJSON(w, http.StatusOK, t)
++}
++
++// Delete handles DELETE /api/v1/api-tokens/{id}
++//
++// @Summary      Delete API token
++// @Description  Hard-deletes an API token. JWT-only endpoint.
++// @Tags         APITokens
++// @Produce      json
++// @Param        id  path      string  true  "Token UUID"
++// @Success      204  "No content"
++// @Failure      400  {object}  errorResponse
++// @Failure      401  {object}  errorResponse
++// @Failure      403  {object}  errorResponse
++// @Failure      404  {object}  errorResponse
++// @Failure      500  {object}  errorResponse
++// @Security     BearerAuth
++// @Router       /api-tokens/{id}  [delete]
++func (h *APITokenHandler) Delete(w http.ResponseWriter, r *http.Request) {
++	if !requireJWT(w, r) {
++		return
++	}
++
++	id, err := uuid.Parse(chi.URLParam(r, "id"))
++	if err != nil {
++		writeError(w, http.StatusBadRequest, "BAD_REQUEST", "Invalid token ID")
++		return
++	}
++
++	if err := h.svc.Delete(r.Context(), id); err != nil {
++		if errors.Is(err, domain.ErrTokenNotFound) || errors.Is(err, domain.ErrNotFound) {
++			writeError(w, http.StatusNotFound, "NOT_FOUND", "Token not found")
++			return
++		}
++		slog.ErrorContext(r.Context(), "failed to delete api token", "error", err, "token_id", id)
++		writeError(w, http.StatusInternalServerError, "INTERNAL_ERROR", "Failed to delete token")
++		return
++	}
++
++	w.WriteHeader(http.StatusNoContent)
++}
++
++// Regenerate handles POST /api/v1/api-tokens/{id}/regenerate
++//
++// @Summary      Regenerate API token
++// @Description  Deactivates the old token and issues a new one with identical metadata. Returns the new plaintext once. JWT-only endpoint.
++// @Tags         APITokens
++// @Produce      json
++// @Param        id  path      string  true  "Token UUID"
++// @Success      200  {object}  createAPITokenResponse
++// @Failure      400  {object}  errorResponse
++// @Failure      401  {object}  errorResponse
++// @Failure      403  {object}  errorResponse
++// @Failure      404  {object}  errorResponse
++// @Failure      500  {object}  errorResponse
++// @Security     BearerAuth
++// @Router       /api-tokens/{id}/regenerate  [post]
++func (h *APITokenHandler) Regenerate(w http.ResponseWriter, r *http.Request) {
++	if !requireJWT(w, r) {
++		return
++	}
++
++	id, err := uuid.Parse(chi.URLParam(r, "id"))
++	if err != nil {
++		writeError(w, http.StatusBadRequest, "BAD_REQUEST", "Invalid token ID")
++		return
++	}
++
++	result, err := h.svc.Regenerate(r.Context(), id)
++	if err != nil {
++		if errors.Is(err, domain.ErrTokenNotFound) || errors.Is(err, domain.ErrNotFound) {
++			writeError(w, http.StatusNotFound, "NOT_FOUND", "Token not found")
++			return
++		}
++		slog.ErrorContext(r.Context(), "failed to regenerate api token", "error", err, "token_id", id)
++		writeError(w, http.StatusInternalServerError, "INTERNAL_ERROR", "Failed to regenerate token")
++		return
++	}
++
++	t := result.Token
++	writeJSON(w, http.StatusOK, createAPITokenResponse{
++		ID:          t.ID,
++		Name:        t.Name,
++		TokenPrefix: t.TokenPrefix,
++		Scope:       t.Scope,
++		ProjectID:   t.ProjectID,
++		IsActive:    t.IsActive,
++		ExpiresAt:   t.ExpiresAt,
++		LastUsedAt:  t.LastUsedAt,
++		CreatedAt:   t.CreatedAt,
++		CreatedBy:   t.CreatedBy,
++		Token:       result.Plaintext,
++	})
++}
++
++// ListForProject handles GET /api/v1/projects/{id}/api-tokens
++//
++// @Summary      List API tokens for project
++// @Description  Returns all API tokens scoped to the given project. JWT-only endpoint.
++// @Tags         APITokens
++// @Produce      json
++// @Param        id  path      string  true  "Project UUID"
++// @Success      200  {object}  object
++// @Failure      400  {object}  errorResponse
++// @Failure      401  {object}  errorResponse
++// @Failure      403  {object}  errorResponse
++// @Failure      500  {object}  errorResponse
++// @Security     BearerAuth
++// @Router       /projects/{id}/api-tokens  [get]
++func (h *APITokenHandler) ListForProject(w http.ResponseWriter, r *http.Request) {
++	if !requireJWT(w, r) {
++		return
++	}
++
++	projectID, err := uuid.Parse(chi.URLParam(r, "id"))
++	if err != nil {
++		writeError(w, http.StatusBadRequest, "BAD_REQUEST", "Invalid project ID")
++		return
++	}
++
++	tokens, err := h.svc.ListByProject(r.Context(), projectID)
++	if err != nil {
++		slog.ErrorContext(r.Context(), "failed to list api tokens for project", "error", err, "project_id", projectID)
++		writeError(w, http.StatusInternalServerError, "INTERNAL_ERROR", "Failed to list tokens")
++		return
++	}
++
++	if tokens == nil {
++		tokens = []models.APIToken{}
++	}
++
++	resp := listResponse[models.APIToken]{
++		Data: tokens,
++		Pagination: paginationMeta{
++			Total:  len(tokens),
++			Limit:  0,
++			Offset: 0,
++		},
++	}
++	writeJSON(w, http.StatusOK, resp)
++}
+diff --git a/backend/internal/handler/api_token_handler_test.go b/backend/internal/handler/api_token_handler_test.go
+new file mode 100644
+index 0000000..f9a3412
+--- /dev/null
++++ b/backend/internal/handler/api_token_handler_test.go
+@@ -0,0 +1,462 @@
++package handler
++
++import (
++	"context"
++	"encoding/json"
++	"fmt"
++	"net/http"
++	"net/http/httptest"
++	"strings"
++	"testing"
++	"time"
++
++	"github.com/google/uuid"
++	domain "taskboard/internal/domain"
++	"taskboard/internal/domain/models"
++	"taskboard/internal/middleware"
++	"taskboard/internal/service"
++)
++
++// mockAPITokenService implements service.APITokenServicer for handler tests.
++type mockAPITokenService struct {
++	createFn         func(ctx context.Context, req service.CreateTokenRequest) (*service.CreateTokenResult, error)
++	listFn           func(ctx context.Context) ([]models.APIToken, error)
++	getByIDFn        func(ctx context.Context, id uuid.UUID) (*models.APIToken, error)
++	listByProjectFn  func(ctx context.Context, projectID uuid.UUID) ([]models.APIToken, error)
++	deleteFn         func(ctx context.Context, id uuid.UUID) error
++	regenerateFn     func(ctx context.Context, id uuid.UUID) (*service.CreateTokenResult, error)
++	validateTokenFn  func(ctx context.Context, plaintext string) (*models.APIToken, error)
++	authorizeProjectFn func(token *models.APIToken, projectID uuid.UUID) error
++}
++
++func (m *mockAPITokenService) Create(ctx context.Context, req service.CreateTokenRequest) (*service.CreateTokenResult, error) {
++	if m.createFn != nil {
++		return m.createFn(ctx, req)
++	}
++	return nil, nil
++}
++func (m *mockAPITokenService) List(ctx context.Context) ([]models.APIToken, error) {
++	if m.listFn != nil {
++		return m.listFn(ctx)
++	}
++	return []models.APIToken{}, nil
++}
++func (m *mockAPITokenService) GetByID(ctx context.Context, id uuid.UUID) (*models.APIToken, error) {
++	if m.getByIDFn != nil {
++		return m.getByIDFn(ctx, id)
++	}
++	return nil, domain.ErrTokenNotFound
++}
++func (m *mockAPITokenService) ListByProject(ctx context.Context, projectID uuid.UUID) ([]models.APIToken, error) {
++	if m.listByProjectFn != nil {
++		return m.listByProjectFn(ctx, projectID)
++	}
++	return []models.APIToken{}, nil
++}
++func (m *mockAPITokenService) Delete(ctx context.Context, id uuid.UUID) error {
++	if m.deleteFn != nil {
++		return m.deleteFn(ctx, id)
++	}
++	return nil
++}
++func (m *mockAPITokenService) Regenerate(ctx context.Context, id uuid.UUID) (*service.CreateTokenResult, error) {
++	if m.regenerateFn != nil {
++		return m.regenerateFn(ctx, id)
++	}
++	return nil, domain.ErrTokenNotFound
++}
++func (m *mockAPITokenService) ValidateToken(ctx context.Context, plaintext string) (*models.APIToken, error) {
++	if m.validateTokenFn != nil {
++		return m.validateTokenFn(ctx, plaintext)
++	}
++	return nil, domain.ErrTokenNotFound
++}
++func (m *mockAPITokenService) AuthorizeProject(token *models.APIToken, projectID uuid.UUID) error {
++	if m.authorizeProjectFn != nil {
++		return m.authorizeProjectFn(token, projectID)
++	}
++	return nil
++}
++
++// withAPIContext injects changedBy = "user" (JWT caller) into the request context.
++func withAPIContext(req *http.Request, changedBy string) *http.Request {
++	ctx := middleware.SetChangedBy(req.Context(), changedBy)
++	return req.WithContext(ctx)
++}
++
++func TestAPITokenCreate(t *testing.T) {
++	tokenID := uuid.New()
++
++	tests := []struct {
++		name       string
++		body       string
++		changedBy  string
++		svcCreate  func(ctx context.Context, req service.CreateTokenRequest) (*service.CreateTokenResult, error)
++		wantStatus int
++		wantCode   string
++		checkToken bool // check response includes token plaintext
++	}{
++		{
++			name:      "success_global",
++			body:      `{"name":"My Token","scope":"global"}`,
++			changedBy: "user",
++			svcCreate: func(ctx context.Context, req service.CreateTokenRequest) (*service.CreateTokenResult, error) {
++				t := &models.APIToken{
++					ID:          tokenID,
++					Name:        req.Name,
++					TokenPrefix: "plk_g_ab",
++					Scope:       req.Scope,
++					IsActive:    true,
++					CreatedAt:   time.Now(),
++					CreatedBy:   "user",
++				}
++				return &service.CreateTokenResult{Token: t, Plaintext: "plk_g_abcdefghij"}, nil
++			},
++			wantStatus: http.StatusCreated,
++			checkToken: true,
++		},
++		{
++			name:       "missing_name",
++			body:       `{"scope":"global"}`,
++			changedBy:  "user",
++			wantStatus: http.StatusUnprocessableEntity,
++			wantCode:   "VALIDATION_ERROR",
++		},
++		{
++			name:       "missing_scope",
++			body:       `{"name":"My Token"}`,
++			changedBy:  "user",
++			wantStatus: http.StatusUnprocessableEntity,
++			wantCode:   "VALIDATION_ERROR",
++		},
++		{
++			name:       "api_caller_gets_403",
++			body:       `{"name":"My Token","scope":"global"}`,
++			changedBy:  "api",
++			wantStatus: http.StatusForbidden,
++			wantCode:   "TOKEN_MANAGEMENT_FORBIDDEN",
++		},
++		{
++			name:       "invalid_body",
++			body:       `{invalid}`,
++			changedBy:  "user",
++			wantStatus: http.StatusBadRequest,
++			wantCode:   "BAD_REQUEST",
++		},
++	}
++
++	for _, tt := range tests {
++		t.Run(tt.name, func(t *testing.T) {
++			svc := &mockAPITokenService{createFn: tt.svcCreate}
++			h := NewAPITokenHandler(svc)
++
++			req := httptest.NewRequest(http.MethodPost, "/api/v1/api-tokens", strings.NewReader(tt.body))
++			req.Header.Set("Content-Type", "application/json")
++			req = withAPIContext(req, tt.changedBy)
++			rr := httptest.NewRecorder()
++
++			h.Create(rr, req)
++
++			if rr.Code != tt.wantStatus {
++				t.Errorf("got status %d, want %d; body: %s", rr.Code, tt.wantStatus, rr.Body.String())
++			}
++
++			var resp map[string]interface{}
++			_ = json.NewDecoder(rr.Body).Decode(&resp)
++
++			if tt.wantCode != "" {
++				errObj, ok := resp["error"].(map[string]interface{})
++				if !ok {
++					t.Fatalf("expected error object, got: %v", resp)
++				}
++				if errObj["code"] != tt.wantCode {
++					t.Errorf("got code %q, want %q", errObj["code"], tt.wantCode)
++				}
++			}
++
++			if tt.checkToken {
++				if resp["token"] == nil || resp["token"] == "" {
++					t.Error("expected one-time token plaintext in response")
++				}
++			}
++		})
++	}
++}
++
++func TestAPITokenList(t *testing.T) {
++	tests := []struct {
++		name       string
++		changedBy  string
++		wantStatus int
++		wantCode   string
++	}{
++		{
++			name:       "success_jwt",
++			changedBy:  "user",
++			wantStatus: http.StatusOK,
++		},
++		{
++			name:       "api_caller_gets_403",
++			changedBy:  "api",
++			wantStatus: http.StatusForbidden,
++			wantCode:   "TOKEN_MANAGEMENT_FORBIDDEN",
++		},
++	}
++
++	for _, tt := range tests {
++		t.Run(tt.name, func(t *testing.T) {
++			svc := &mockAPITokenService{}
++			h := NewAPITokenHandler(svc)
++
++			req := httptest.NewRequest(http.MethodGet, "/api/v1/api-tokens", nil)
++			req = withAPIContext(req, tt.changedBy)
++			rr := httptest.NewRecorder()
++
++			h.List(rr, req)
++
++			if rr.Code != tt.wantStatus {
++				t.Errorf("got status %d, want %d; body: %s", rr.Code, tt.wantStatus, rr.Body.String())
++			}
++
++			if tt.wantCode != "" {
++				var resp map[string]interface{}
++				_ = json.NewDecoder(rr.Body).Decode(&resp)
++				errObj, ok := resp["error"].(map[string]interface{})
++				if !ok {
++					t.Fatalf("expected error object")
++				}
++				if errObj["code"] != tt.wantCode {
++					t.Errorf("got code %q, want %q", errObj["code"], tt.wantCode)
++				}
++			}
++		})
++	}
++}
++
++func TestAPITokenGetByID(t *testing.T) {
++	tokenID := uuid.New()
++
++	tests := []struct {
++		name       string
++		idParam    string
++		changedBy  string
++		svcGetByID func(ctx context.Context, id uuid.UUID) (*models.APIToken, error)
++		wantStatus int
++		wantCode   string
++	}{
++		{
++			name:      "success",
++			idParam:   tokenID.String(),
++			changedBy: "user",
++			svcGetByID: func(ctx context.Context, id uuid.UUID) (*models.APIToken, error) {
++				return &models.APIToken{ID: id, Name: "Test", IsActive: true}, nil
++			},
++			wantStatus: http.StatusOK,
++		},
++		{
++			name:      "not_found",
++			idParam:   uuid.New().String(),
++			changedBy: "user",
++			svcGetByID: func(ctx context.Context, id uuid.UUID) (*models.APIToken, error) {
++				return nil, domain.ErrTokenNotFound
++			},
++			wantStatus: http.StatusNotFound,
++			wantCode:   "NOT_FOUND",
++		},
++		{
++			name:       "invalid_uuid",
++			idParam:    "not-a-uuid",
++			changedBy:  "user",
++			wantStatus: http.StatusBadRequest,
++			wantCode:   "BAD_REQUEST",
++		},
++		{
++			name:       "api_caller_gets_403",
++			idParam:    tokenID.String(),
++			changedBy:  "api",
++			wantStatus: http.StatusForbidden,
++			wantCode:   "TOKEN_MANAGEMENT_FORBIDDEN",
++		},
++	}
++
++	for _, tt := range tests {
++		t.Run(tt.name, func(t *testing.T) {
++			svc := &mockAPITokenService{getByIDFn: tt.svcGetByID}
++			h := NewAPITokenHandler(svc)
++
++			req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/v1/api-tokens/%s", tt.idParam), nil)
++			req = withAPIContext(req, tt.changedBy)
++			req = withChiID(req, "id", tt.idParam)
++			rr := httptest.NewRecorder()
++
++			h.GetByID(rr, req)
++
++			if rr.Code != tt.wantStatus {
++				t.Errorf("got status %d, want %d; body: %s", rr.Code, tt.wantStatus, rr.Body.String())
++			}
++
++			if tt.wantCode != "" {
++				var resp map[string]interface{}
++				_ = json.NewDecoder(rr.Body).Decode(&resp)
++				errObj, ok := resp["error"].(map[string]interface{})
++				if !ok {
++					t.Fatalf("expected error object")
++				}
++				if errObj["code"] != tt.wantCode {
++					t.Errorf("got code %q, want %q", errObj["code"], tt.wantCode)
++				}
++			}
++		})
++	}
++}
++
++func TestAPITokenDelete(t *testing.T) {
++	tokenID := uuid.New()
++
++	tests := []struct {
++		name       string
++		idParam    string
++		changedBy  string
++		svcDelete  func(ctx context.Context, id uuid.UUID) error
++		wantStatus int
++		wantCode   string
++	}{
++		{
++			name:      "success",
++			idParam:   tokenID.String(),
++			changedBy: "user",
++			svcDelete: func(ctx context.Context, id uuid.UUID) error {
++				return nil
++			},
++			wantStatus: http.StatusNoContent,
++		},
++		{
++			name:      "not_found",
++			idParam:   uuid.New().String(),
++			changedBy: "user",
++			svcDelete: func(ctx context.Context, id uuid.UUID) error {
++				return domain.ErrNotFound
++			},
++			wantStatus: http.StatusNotFound,
++			wantCode:   "NOT_FOUND",
++		},
++		{
++			name:       "api_caller_gets_403",
++			idParam:    tokenID.String(),
++			changedBy:  "api",
++			wantStatus: http.StatusForbidden,
++			wantCode:   "TOKEN_MANAGEMENT_FORBIDDEN",
++		},
++	}
++
++	for _, tt := range tests {
++		t.Run(tt.name, func(t *testing.T) {
++			svc := &mockAPITokenService{deleteFn: tt.svcDelete}
++			h := NewAPITokenHandler(svc)
++
++			req := httptest.NewRequest(http.MethodDelete, fmt.Sprintf("/api/v1/api-tokens/%s", tt.idParam), nil)
++			req = withAPIContext(req, tt.changedBy)
++			req = withChiID(req, "id", tt.idParam)
++			rr := httptest.NewRecorder()
++
++			h.Delete(rr, req)
++
++			if rr.Code != tt.wantStatus {
++				t.Errorf("got status %d, want %d; body: %s", rr.Code, tt.wantStatus, rr.Body.String())
++			}
++
++			if tt.wantCode != "" {
++				var resp map[string]interface{}
++				_ = json.NewDecoder(rr.Body).Decode(&resp)
++				errObj, ok := resp["error"].(map[string]interface{})
++				if !ok {
++					t.Fatalf("expected error object")
++				}
++				if errObj["code"] != tt.wantCode {
++					t.Errorf("got code %q, want %q", errObj["code"], tt.wantCode)
++				}
++			}
++		})
++	}
++}
++
++func TestAPITokenRegenerate(t *testing.T) {
++	tokenID := uuid.New()
++
++	tests := []struct {
++		name         string
++		idParam      string
++		changedBy    string
++		svcRegenerate func(ctx context.Context, id uuid.UUID) (*service.CreateTokenResult, error)
++		wantStatus   int
++		wantCode     string
++		checkToken   bool
++	}{
++		{
++			name:      "success",
++			idParam:   tokenID.String(),
++			changedBy: "user",
++			svcRegenerate: func(ctx context.Context, id uuid.UUID) (*service.CreateTokenResult, error) {
++				newID := uuid.New()
++				t := &models.APIToken{ID: newID, Name: "My Token", IsActive: true, CreatedAt: time.Now(), CreatedBy: "user"}
++				return &service.CreateTokenResult{Token: t, Plaintext: "plk_g_newtoken123"}, nil
++			},
++			wantStatus: http.StatusOK,
++			checkToken: true,
++		},
++		{
++			name:      "not_found",
++			idParam:   uuid.New().String(),
++			changedBy: "user",
++			svcRegenerate: func(ctx context.Context, id uuid.UUID) (*service.CreateTokenResult, error) {
++				return nil, domain.ErrTokenNotFound
++			},
++			wantStatus: http.StatusNotFound,
++			wantCode:   "NOT_FOUND",
++		},
++		{
++			name:       "api_caller_gets_403",
++			idParam:    tokenID.String(),
++			changedBy:  "api",
++			wantStatus: http.StatusForbidden,
++			wantCode:   "TOKEN_MANAGEMENT_FORBIDDEN",
++		},
++	}
++
++	for _, tt := range tests {
++		t.Run(tt.name, func(t *testing.T) {
++			svc := &mockAPITokenService{regenerateFn: tt.svcRegenerate}
++			h := NewAPITokenHandler(svc)
++
++			req := httptest.NewRequest(http.MethodPost, fmt.Sprintf("/api/v1/api-tokens/%s/regenerate", tt.idParam), nil)
++			req = withAPIContext(req, tt.changedBy)
++			req = withChiID(req, "id", tt.idParam)
++			rr := httptest.NewRecorder()
++
++			h.Regenerate(rr, req)
++
++			if rr.Code != tt.wantStatus {
++				t.Errorf("got status %d, want %d; body: %s", rr.Code, tt.wantStatus, rr.Body.String())
++			}
++
++			var resp map[string]interface{}
++			_ = json.NewDecoder(rr.Body).Decode(&resp)
++
++			if tt.wantCode != "" {
++				errObj, ok := resp["error"].(map[string]interface{})
++				if !ok {
++					t.Fatalf("expected error object")
++				}
++				if errObj["code"] != tt.wantCode {
++					t.Errorf("got code %q, want %q", errObj["code"], tt.wantCode)
++				}
++			}
++
++			if tt.checkToken {
++				if resp["token"] == nil || resp["token"] == "" {
++					t.Error("expected one-time token plaintext in response")
++				}
++			}
++		})
++	}
++}
+diff --git a/backend/internal/handler/custom_field_handler_test.go b/backend/internal/handler/custom_field_handler_test.go
+index afa04b7..8f44088 100644
+--- a/backend/internal/handler/custom_field_handler_test.go
++++ b/backend/internal/handler/custom_field_handler_test.go
+@@ -109,11 +109,18 @@ func (m *mockCustomFieldService) RestoreDiffVersion(ctx context.Context, taskID,
+ 	return nil, domain.ErrNotFound
+ }
+ 
++// alwaysRejectValidator always returns an error — test routes bypass auth by injecting context.
++type alwaysRejectValidator struct{}
++
++func (alwaysRejectValidator) ValidateToken(_ context.Context, _ string) (*models.APIToken, error) {
++	return nil, domain.ErrTokenNotFound
++}
++
+ // buildAuthedRouter wraps a handler func inside a chi router with auth middleware.
+-// The fake api key is "test-api-key".
++// Uses a stub validator that rejects all X-API-Key values (tests inject context directly).
+ func buildAuthedRouter(pattern, method string, hfn http.HandlerFunc) http.Handler {
+ 	r := chi.NewRouter()
+-	r.Use(mw.AuthMiddleware("test-api-key", "test-jwt-secret"))
++	r.Use(mw.AuthMiddleware(alwaysRejectValidator{}, "test-jwt-secret"))
+ 	r.Method(method, pattern, hfn)
+ 	return r
+ }
+diff --git a/backend/internal/middleware/auth.go b/backend/internal/middleware/auth.go
+index 00ba5d7..7ce23df 100644
+--- a/backend/internal/middleware/auth.go
++++ b/backend/internal/middleware/auth.go
+@@ -7,6 +7,7 @@ import (
+ 	"strings"
+ 
+ 	"github.com/golang-jwt/jwt/v5"
++	"taskboard/internal/domain/models"
+ )
+ 
+ // contextKey is an unexported type for context keys in this package.
+@@ -14,6 +15,7 @@ import (
+ type contextKey string
+ 
+ const changedByKey contextKey = "changedBy"
++const authTokenKey contextKey = "authToken"
+ 
+ // GetChangedBy extracts the changedBy value from context.
+ // Returns "unknown" if not set.
+@@ -31,19 +33,34 @@ func SetChangedBy(ctx context.Context, changedBy string) context.Context {
+ 	return context.WithValue(ctx, changedByKey, changedBy)
+ }
+ 
++// GetAuthToken returns the authenticated API token from context, if any.
++// Returns (nil, false) when authenticated via JWT or unauthenticated.
++func GetAuthToken(ctx context.Context) (*models.APIToken, bool) {
++	t, ok := ctx.Value(authTokenKey).(*models.APIToken)
++	return t, ok && t != nil
++}
++
++// TokenValidator is a minimal interface for validating API tokens.
++// Implemented by service.APITokenService; declared here to avoid import cycles.
++type TokenValidator interface {
++	ValidateToken(ctx context.Context, plaintext string) (*models.APIToken, error)
++}
++
+ // AuthMiddleware returns chi-compatible middleware that authenticates via
+-// X-API-Key header (sets changed_by="api") or JWT Bearer token (sets changed_by="user").
+-func AuthMiddleware(apiKey, jwtSecret string) func(http.Handler) http.Handler {
++// X-API-Key header (DB-backed, sets changed_by="api") or JWT Bearer token (sets changed_by="user").
++func AuthMiddleware(validator TokenValidator, jwtSecret string) func(http.Handler) http.Handler {
+ 	return func(next http.Handler) http.Handler {
+ 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+ 			// Try X-API-Key first
+ 			if key := r.Header.Get("X-API-Key"); key != "" {
+-				if key == apiKey {
+-					ctx := context.WithValue(r.Context(), changedByKey, "api")
+-					next.ServeHTTP(w, r.WithContext(ctx))
++				token, err := validator.ValidateToken(r.Context(), key)
++				if err != nil {
++					writeErrorJSON(w, http.StatusUnauthorized, "UNAUTHORIZED", "Invalid API key")
+ 					return
+ 				}
+-				writeErrorJSON(w, http.StatusUnauthorized, "UNAUTHORIZED", "Invalid API key")
++				ctx := context.WithValue(r.Context(), changedByKey, "api")
++				ctx = context.WithValue(ctx, authTokenKey, token)
++				next.ServeHTTP(w, r.WithContext(ctx))
+ 				return
+ 			}
+ 
+diff --git a/backend/internal/middleware/auth_test.go b/backend/internal/middleware/auth_test.go
+index c4e319e..ab44e6f 100644
+--- a/backend/internal/middleware/auth_test.go
++++ b/backend/internal/middleware/auth_test.go
+@@ -2,14 +2,26 @@ package middleware
+ 
+ import (
+ 	"context"
++	"errors"
+ 	"net/http"
+ 	"net/http/httptest"
+ 	"testing"
+ 	"time"
+ 
+ 	"github.com/golang-jwt/jwt/v5"
++	domain "taskboard/internal/domain"
++	"taskboard/internal/domain/models"
+ )
+ 
++// stubTokenValidator is a minimal TokenValidator for tests.
++type stubTokenValidator struct {
++	fn func(ctx context.Context, plaintext string) (*models.APIToken, error)
++}
++
++func (s *stubTokenValidator) ValidateToken(ctx context.Context, plaintext string) (*models.APIToken, error) {
++	return s.fn(ctx, plaintext)
++}
++
+ func generateTestJWT(secret string, expiry time.Time) string {
+ 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
+ 		"sub": "test@test.com",
+@@ -40,49 +52,80 @@ func generateTestJWTWithMethod(secret string, method jwt.SigningMethod) string {
+ }
+ 
+ func TestAuthMiddleware(t *testing.T) {
+-	const testAPIKey = "test-api-key"
+ 	const testJWTSecret = "test-jwt-secret-that-is-long-enough"
+ 
+ 	validToken := generateTestJWT(testJWTSecret, time.Now().Add(24*time.Hour))
+ 	expiredToken := generateTestJWT(testJWTSecret, time.Now().Add(-1*time.Hour))
+ 
++	activeDBToken := &models.APIToken{
++		IsActive: true,
++		Scope:    models.ScopeGlobal,
++	}
++
+ 	tests := []struct {
+-		name          string
+-		apiKeyHeader  string
+-		authHeader    string
+-		wantStatus    int
+-		wantChangedBy string
++		name           string
++		apiKeyHeader   string
++		authHeader     string
++		validatorFn    func(ctx context.Context, plaintext string) (*models.APIToken, error)
++		wantStatus     int
++		wantChangedBy  string
+ 	}{
+ 		{
+-			name:          "valid_api_key",
+-			apiKeyHeader:  testAPIKey,
++			name:         "valid_db_token",
++			apiKeyHeader: "plk_g_validtoken",
++			validatorFn: func(ctx context.Context, plaintext string) (*models.APIToken, error) {
++				return activeDBToken, nil
++			},
+ 			wantStatus:    http.StatusOK,
+ 			wantChangedBy: "api",
+ 		},
+ 		{
+-			name:         "invalid_api_key",
+-			apiKeyHeader: "wrong-key",
+-			wantStatus:   http.StatusUnauthorized,
++			name:         "inactive_token",
++			apiKeyHeader: "plk_g_inactivetoken",
++			validatorFn: func(ctx context.Context, plaintext string) (*models.APIToken, error) {
++				return nil, domain.ErrTokenInactive
++			},
++			wantStatus: http.StatusUnauthorized,
++		},
++		{
++			name:         "expired_token",
++			apiKeyHeader: "plk_g_expiredtoken",
++			validatorFn: func(ctx context.Context, plaintext string) (*models.APIToken, error) {
++				return nil, domain.ErrTokenExpired
++			},
++			wantStatus: http.StatusUnauthorized,
++		},
++		{
++			name:         "unknown_token",
++			apiKeyHeader: "plk_g_unknowntoken",
++			validatorFn: func(ctx context.Context, plaintext string) (*models.APIToken, error) {
++				return nil, domain.ErrTokenNotFound
++			},
++			wantStatus: http.StatusUnauthorized,
+ 		},
+ 		{
+ 			name:          "valid_jwt",
+ 			authHeader:    "Bearer " + validToken,
++			validatorFn:   func(ctx context.Context, plaintext string) (*models.APIToken, error) { return nil, errors.New("not called") },
+ 			wantStatus:    http.StatusOK,
+ 			wantChangedBy: "user",
+ 		},
+ 		{
+-			name:       "expired_jwt",
+-			authHeader: "Bearer " + expiredToken,
+-			wantStatus: http.StatusUnauthorized,
++			name:        "expired_jwt",
++			authHeader:  "Bearer " + expiredToken,
++			validatorFn: func(ctx context.Context, plaintext string) (*models.APIToken, error) { return nil, errors.New("not called") },
++			wantStatus:  http.StatusUnauthorized,
+ 		},
+ 		{
+-			name:       "jwt_wrong_method",
+-			authHeader: "Bearer invalid.token.here",
+-			wantStatus: http.StatusUnauthorized,
++			name:        "jwt_wrong_method",
++			authHeader:  "Bearer invalid.token.here",
++			validatorFn: func(ctx context.Context, plaintext string) (*models.APIToken, error) { return nil, errors.New("not called") },
++			wantStatus:  http.StatusUnauthorized,
+ 		},
+ 		{
+-			name:       "no_auth",
+-			wantStatus: http.StatusUnauthorized,
++			name:        "no_auth",
++			validatorFn: func(ctx context.Context, plaintext string) (*models.APIToken, error) { return nil, errors.New("not called") },
++			wantStatus:  http.StatusUnauthorized,
+ 		},
+ 	}
+ 
+@@ -95,8 +138,9 @@ func TestAuthMiddleware(t *testing.T) {
+ 				w.WriteHeader(http.StatusOK)
+ 			})
+ 
+-			middleware := AuthMiddleware(testAPIKey, testJWTSecret)
+-			handler := middleware(nextHandler)
++			validator := &stubTokenValidator{fn: tt.validatorFn}
++			mwFn := AuthMiddleware(validator, testJWTSecret)
++			handler := mwFn(nextHandler)
+ 
+ 			req := httptest.NewRequest(http.MethodGet, "/test", nil)
+ 			if tt.apiKeyHeader != "" {
+diff --git a/backend/internal/repository/api_token_repository.go b/backend/internal/repository/api_token_repository.go
+new file mode 100644
+index 0000000..2840a2e
+--- /dev/null
++++ b/backend/internal/repository/api_token_repository.go
+@@ -0,0 +1,138 @@
++package repository
++
++import (
++	"context"
++	"database/sql"
++	"errors"
++	"fmt"
++
++	"github.com/google/uuid"
++	"github.com/jmoiron/sqlx"
++	domain "taskboard/internal/domain"
++	"taskboard/internal/domain/models"
++)
++
++// APITokenRepository is the sqlx implementation of ports.APITokenRepository.
++type APITokenRepository struct {
++	db *sqlx.DB
++}
++
++// NewAPITokenRepository creates a new APITokenRepository.
++func NewAPITokenRepository(db *sqlx.DB) *APITokenRepository {
++	return &APITokenRepository{db: db}
++}
++
++// Create inserts a new API token into the database.
++func (r *APITokenRepository) Create(ctx context.Context, t *models.APIToken) error {
++	const q = `
++		INSERT INTO api_tokens (id, name, token_hash, token_prefix, scope, project_id, is_active, expires_at, created_by)
++		VALUES (:id, :name, :token_hash, :token_prefix, :scope, :project_id, :is_active, :expires_at, :created_by)
++		RETURNING id, name, token_hash, token_prefix, scope, project_id, is_active, expires_at, last_used_at, created_at, created_by`
++	rows, err := r.db.NamedQueryContext(ctx, q, t)
++	if err != nil {
++		return fmt.Errorf("create api token: %w", err)
++	}
++	defer rows.Close()
++	if rows.Next() {
++		if err := rows.StructScan(t); err != nil {
++			return fmt.Errorf("create api token scan: %w", err)
++		}
++	}
++	return nil
++}
++
++// List returns all tokens ordered by created_at DESC.
++func (r *APITokenRepository) List(ctx context.Context) ([]models.APIToken, error) {
++	var tokens []models.APIToken
++	const q = `SELECT * FROM api_tokens ORDER BY created_at DESC`
++	if err := r.db.SelectContext(ctx, &tokens, q); err != nil {
++		return nil, fmt.Errorf("list api tokens: %w", err)
++	}
++	return tokens, nil
++}
++
++// ListByProject returns all tokens scoped to a specific project.
++func (r *APITokenRepository) ListByProject(ctx context.Context, projectID uuid.UUID) ([]models.APIToken, error) {
++	var tokens []models.APIToken
++	const q = `SELECT * FROM api_tokens WHERE project_id = $1 ORDER BY created_at DESC`
++	if err := r.db.SelectContext(ctx, &tokens, q, projectID); err != nil {
++		return nil, fmt.Errorf("list api tokens for project %s: %w", projectID, err)
++	}
++	return tokens, nil
++}
++
++// GetByID fetches a single token by UUID.
++// Returns domain.ErrNotFound if no row exists.
++func (r *APITokenRepository) GetByID(ctx context.Context, id uuid.UUID) (*models.APIToken, error) {
++	var t models.APIToken
++	err := r.db.GetContext(ctx, &t, `SELECT * FROM api_tokens WHERE id = $1`, id)
++	if err != nil {
++		if errors.Is(err, sql.ErrNoRows) {
++			return nil, domain.ErrTokenNotFound
++		}
++		return nil, fmt.Errorf("get api token %s: %w", id, err)
++	}
++	return &t, nil
++}
++
++// FindActiveByHash returns the active token matching the given SHA-256 hash.
++// Returns domain.ErrTokenNotFound if no active token matches.
++func (r *APITokenRepository) FindActiveByHash(ctx context.Context, hash string) (*models.APIToken, error) {
++	var t models.APIToken
++	const q = `SELECT * FROM api_tokens WHERE token_hash = $1 AND is_active = true`
++	err := r.db.GetContext(ctx, &t, q, hash)
++	if err != nil {
++		if errors.Is(err, sql.ErrNoRows) {
++			return nil, domain.ErrTokenNotFound
++		}
++		return nil, fmt.Errorf("find active api token by hash: %w", err)
++	}
++	return &t, nil
++}
++
++// Delete hard-deletes a token.
++// Returns domain.ErrNotFound if the token does not exist.
++func (r *APITokenRepository) Delete(ctx context.Context, id uuid.UUID) error {
++	result, err := r.db.ExecContext(ctx, `DELETE FROM api_tokens WHERE id = $1`, id)
++	if err != nil {
++		return fmt.Errorf("delete api token %s: %w", id, err)
++	}
++	rows, err := result.RowsAffected()
++	if err != nil {
++		return fmt.Errorf("delete api token rows affected: %w", err)
++	}
++	if rows == 0 {
++		return domain.ErrNotFound
++	}
++	return nil
++}
++
++// Deactivate sets is_active=false for the given token.
++// Returns domain.ErrNotFound if the token does not exist.
++func (r *APITokenRepository) Deactivate(ctx context.Context, id uuid.UUID) error {
++	result, err := r.db.ExecContext(ctx,
++		`UPDATE api_tokens SET is_active = false WHERE id = $1`,
++		id)
++	if err != nil {
++		return fmt.Errorf("deactivate api token %s: %w", id, err)
++	}
++	rows, err := result.RowsAffected()
++	if err != nil {
++		return fmt.Errorf("deactivate api token rows affected: %w", err)
++	}
++	if rows == 0 {
++		return domain.ErrNotFound
++	}
++	return nil
++}
++
++// TouchLastUsed sets last_used_at=NOW() for the given token.
++func (r *APITokenRepository) TouchLastUsed(ctx context.Context, id uuid.UUID) error {
++	_, err := r.db.ExecContext(ctx,
++		`UPDATE api_tokens SET last_used_at = NOW() WHERE id = $1`,
++		id)
++	if err != nil {
++		return fmt.Errorf("touch last used api token %s: %w", id, err)
++	}
++	return nil
++}
+diff --git a/backend/internal/service/api_token_service.go b/backend/internal/service/api_token_service.go
+new file mode 100644
+index 0000000..5f5b1bd
+--- /dev/null
++++ b/backend/internal/service/api_token_service.go
+@@ -0,0 +1,194 @@
++package service
++
++import (
++	"context"
++	"fmt"
++	"time"
++
++	"github.com/google/uuid"
++	domain "taskboard/internal/domain"
++	"taskboard/internal/domain/models"
++	"taskboard/internal/domain/ports"
++)
++
++// CreateTokenResult is returned by Create and Regenerate — carries the one-time plaintext.
++type CreateTokenResult struct {
++	Token     *models.APIToken
++	Plaintext string
++}
++
++// APITokenServicer defines the business logic interface for API tokens.
++// Handlers and middleware depend on this interface.
++type APITokenServicer interface {
++	Create(ctx context.Context, req CreateTokenRequest) (*CreateTokenResult, error)
++	List(ctx context.Context) ([]models.APIToken, error)
++	GetByID(ctx context.Context, id uuid.UUID) (*models.APIToken, error)
++	ListByProject(ctx context.Context, projectID uuid.UUID) ([]models.APIToken, error)
++	Delete(ctx context.Context, id uuid.UUID) error
++	Regenerate(ctx context.Context, id uuid.UUID) (*CreateTokenResult, error)
++	ValidateToken(ctx context.Context, plaintext string) (*models.APIToken, error)
++	AuthorizeProject(token *models.APIToken, projectID uuid.UUID) error
++}
++
++// CreateTokenRequest carries the input for token creation.
++type CreateTokenRequest struct {
++	Name      string
++	Scope     string
++	ProjectID *uuid.UUID
++	ExpiresAt *time.Time
++	CreatedBy string
++}
++
++// APITokenService implements APITokenServicer.
++type APITokenService struct {
++	repo        ports.APITokenRepository
++	projectRepo ports.ProjectRepository
++}
++
++// NewAPITokenService creates a new APITokenService.
++func NewAPITokenService(repo ports.APITokenRepository, projectRepo ports.ProjectRepository) *APITokenService {
++	return &APITokenService{repo: repo, projectRepo: projectRepo}
++}
++
++// Create generates a new token and persists its hash.
++// Returns a CreateTokenResult containing the one-time plaintext.
++func (s *APITokenService) Create(ctx context.Context, req CreateTokenRequest) (*CreateTokenResult, error) {
++	if req.Name == "" {
++		return nil, fmt.Errorf("name is required")
++	}
++	if req.Scope != models.ScopeGlobal && req.Scope != models.ScopeProject {
++		return nil, fmt.Errorf("scope must be 'global' or 'project'")
++	}
++	if req.Scope == models.ScopeGlobal && req.ProjectID != nil {
++		return nil, fmt.Errorf("global scope token must not have a project_id")
++	}
++	if req.Scope == models.ScopeProject && req.ProjectID == nil {
++		return nil, fmt.Errorf("project scope token requires a project_id")
++	}
++
++	// Validate project exists for project-scoped tokens
++	if req.Scope == models.ScopeProject {
++		if _, err := s.projectRepo.GetByID(ctx, *req.ProjectID); err != nil {
++			return nil, fmt.Errorf("validate project: %w", err)
++		}
++	}
++
++	plaintext, hash, prefix, err := models.GenerateToken(req.Scope)
++	if err != nil {
++		return nil, fmt.Errorf("generate token: %w", err)
++	}
++
++	createdBy := req.CreatedBy
++	if createdBy == "" {
++		createdBy = "user"
++	}
++
++	t := &models.APIToken{
++		ID:          uuid.New(),
++		Name:        req.Name,
++		TokenHash:   hash,
++		TokenPrefix: prefix,
++		Scope:       req.Scope,
++		ProjectID:   req.ProjectID,
++		IsActive:    true,
++		ExpiresAt:   req.ExpiresAt,
++		CreatedBy:   createdBy,
++	}
++	if err := s.repo.Create(ctx, t); err != nil {
++		return nil, fmt.Errorf("persist api token: %w", err)
++	}
++
++	return &CreateTokenResult{Token: t, Plaintext: plaintext}, nil
++}
++
++// List returns all tokens.
++func (s *APITokenService) List(ctx context.Context) ([]models.APIToken, error) {
++	return s.repo.List(ctx)
++}
++
++// GetByID returns a single token by ID.
++func (s *APITokenService) GetByID(ctx context.Context, id uuid.UUID) (*models.APIToken, error) {
++	return s.repo.GetByID(ctx, id)
++}
++
++// ListByProject returns all tokens for a project.
++func (s *APITokenService) ListByProject(ctx context.Context, projectID uuid.UUID) ([]models.APIToken, error) {
++	return s.repo.ListByProject(ctx, projectID)
++}
++
++// Delete hard-deletes a token.
++func (s *APITokenService) Delete(ctx context.Context, id uuid.UUID) error {
++	return s.repo.Delete(ctx, id)
++}
++
++// Regenerate deactivates the old token and creates a new one with the same metadata.
++// Returns a CreateTokenResult with the new one-time plaintext.
++func (s *APITokenService) Regenerate(ctx context.Context, id uuid.UUID) (*CreateTokenResult, error) {
++	old, err := s.repo.GetByID(ctx, id)
++	if err != nil {
++		return nil, err
++	}
++
++	// Deactivate old token immediately
++	if err := s.repo.Deactivate(ctx, old.ID); err != nil {
++		return nil, fmt.Errorf("deactivate old token: %w", err)
++	}
++
++	// Generate new token preserving name/scope/project_id/expires_at
++	plaintext, hash, prefix, err := models.GenerateToken(old.Scope)
++	if err != nil {
++		return nil, fmt.Errorf("generate replacement token: %w", err)
++	}
++
++	newToken := &models.APIToken{
++		ID:          uuid.New(),
++		Name:        old.Name,
++		TokenHash:   hash,
++		TokenPrefix: prefix,
++		Scope:       old.Scope,
++		ProjectID:   old.ProjectID,
++		IsActive:    true,
++		ExpiresAt:   old.ExpiresAt,
++		CreatedBy:   old.CreatedBy,
++	}
++	if err := s.repo.Create(ctx, newToken); err != nil {
++		return nil, fmt.Errorf("persist regenerated token: %w", err)
++	}
++
++	return &CreateTokenResult{Token: newToken, Plaintext: plaintext}, nil
++}
++
++// ValidateToken hashes the plaintext, finds the active token, checks expiry,
++// and fires TouchLastUsed asynchronously (non-blocking).
++func (s *APITokenService) ValidateToken(ctx context.Context, plaintext string) (*models.APIToken, error) {
++	hash := models.HashToken(plaintext)
++
++	t, err := s.repo.FindActiveByHash(ctx, hash)
++	if err != nil {
++		return nil, domain.ErrTokenNotFound
++	}
++
++	if t.IsExpired() {
++		return nil, domain.ErrTokenExpired
++	}
++
++	// Fire-and-forget: update last_used_at without blocking the request
++	// or being cancelled when the request context is done.
++	go func() {
++		_ = s.repo.TouchLastUsed(context.Background(), t.ID) //nolint:errcheck
++	}()
++
++	return t, nil
++}
++
++// AuthorizeProject checks whether the token is allowed to access the given project.
++// Global tokens are always allowed; project tokens are allowed only for their own project.
++func (s *APITokenService) AuthorizeProject(token *models.APIToken, projectID uuid.UUID) error {
++	if token.Scope == models.ScopeGlobal {
++		return nil
++	}
++	if token.ProjectID == nil || *token.ProjectID != projectID {
++		return domain.ErrProjectAccessDenied
++	}
++	return nil
++}
+diff --git a/backend/internal/service/api_token_service_test.go b/backend/internal/service/api_token_service_test.go
+new file mode 100644
+index 0000000..dcb9723
+--- /dev/null
++++ b/backend/internal/service/api_token_service_test.go
+@@ -0,0 +1,387 @@
++package service
++
++import (
++	"context"
++	"errors"
++	"strings"
++	"testing"
++	"time"
++
++	"github.com/google/uuid"
++	domain "taskboard/internal/domain"
++	"taskboard/internal/domain/models"
++	"taskboard/internal/domain/ports"
++)
++
++// mockAPITokenRepo implements ports.APITokenRepository for service tests.
++type mockAPITokenRepo struct {
++	createFn         func(ctx context.Context, t *models.APIToken) error
++	listFn           func(ctx context.Context) ([]models.APIToken, error)
++	listByProjectFn  func(ctx context.Context, projectID uuid.UUID) ([]models.APIToken, error)
++	getByIDFn        func(ctx context.Context, id uuid.UUID) (*models.APIToken, error)
++	findActiveByHash func(ctx context.Context, hash string) (*models.APIToken, error)
++	deleteFn         func(ctx context.Context, id uuid.UUID) error
++	deactivateFn     func(ctx context.Context, id uuid.UUID) error
++	touchLastUsedFn  func(ctx context.Context, id uuid.UUID) error
++}
++
++func (m *mockAPITokenRepo) Create(ctx context.Context, t *models.APIToken) error {
++	if m.createFn != nil {
++		return m.createFn(ctx, t)
++	}
++	return nil
++}
++func (m *mockAPITokenRepo) List(ctx context.Context) ([]models.APIToken, error) {
++	if m.listFn != nil {
++		return m.listFn(ctx)
++	}
++	return nil, nil
++}
++func (m *mockAPITokenRepo) ListByProject(ctx context.Context, pid uuid.UUID) ([]models.APIToken, error) {
++	if m.listByProjectFn != nil {
++		return m.listByProjectFn(ctx, pid)
++	}
++	return nil, nil
++}
++func (m *mockAPITokenRepo) GetByID(ctx context.Context, id uuid.UUID) (*models.APIToken, error) {
++	if m.getByIDFn != nil {
++		return m.getByIDFn(ctx, id)
++	}
++	return nil, domain.ErrTokenNotFound
++}
++func (m *mockAPITokenRepo) FindActiveByHash(ctx context.Context, hash string) (*models.APIToken, error) {
++	if m.findActiveByHash != nil {
++		return m.findActiveByHash(ctx, hash)
++	}
++	return nil, domain.ErrTokenNotFound
++}
++func (m *mockAPITokenRepo) Delete(ctx context.Context, id uuid.UUID) error {
++	if m.deleteFn != nil {
++		return m.deleteFn(ctx, id)
++	}
++	return nil
++}
++func (m *mockAPITokenRepo) Deactivate(ctx context.Context, id uuid.UUID) error {
++	if m.deactivateFn != nil {
++		return m.deactivateFn(ctx, id)
++	}
++	return nil
++}
++func (m *mockAPITokenRepo) TouchLastUsed(ctx context.Context, id uuid.UUID) error {
++	if m.touchLastUsedFn != nil {
++		return m.touchLastUsedFn(ctx, id)
++	}
++	return nil
++}
++
++// mockProjectRepo minimal implementation for service tests.
++type mockProjectRepoForToken struct {
++	getByIDFn func(ctx context.Context, id uuid.UUID) (*models.Project, error)
++}
++
++func (m *mockProjectRepoForToken) GetByID(ctx context.Context, id uuid.UUID) (*models.Project, error) {
++	if m.getByIDFn != nil {
++		return m.getByIDFn(ctx, id)
++	}
++	return &models.Project{ID: id, Status: "active"}, nil
++}
++func (m *mockProjectRepoForToken) List(ctx context.Context, statusFilter string) ([]ports.ProjectWithTaskCount, error) {
++	return nil, nil
++}
++func (m *mockProjectRepoForToken) Create(ctx context.Context, p *models.Project) error        { return nil }
++func (m *mockProjectRepoForToken) Update(ctx context.Context, p *models.Project) error        { return nil }
++func (m *mockProjectRepoForToken) Archive(ctx context.Context, id uuid.UUID) error            { return nil }
++func (m *mockProjectRepoForToken) GetBySlug(ctx context.Context, slug string) (*models.Project, error) {
++	return nil, nil
++}
++
++func TestAPITokenService_Create(t *testing.T) {
++	projectID := uuid.New()
++
++	tests := []struct {
++		name      string
++		req       CreateTokenRequest
++		wantErr   bool
++		checkFn   func(t *testing.T, result *CreateTokenResult)
++	}{
++		{
++			name: "global_token_prefix",
++			req: CreateTokenRequest{
++				Name:  "My Global Token",
++				Scope: models.ScopeGlobal,
++			},
++			checkFn: func(t *testing.T, result *CreateTokenResult) {
++				if !strings.HasPrefix(result.Plaintext, "plk_g_") {
++					t.Errorf("global token should start with plk_g_, got %s", result.Plaintext[:min(20, len(result.Plaintext))])
++				}
++				if result.Token.TokenHash == result.Plaintext {
++					t.Error("TokenHash must not equal plaintext")
++				}
++				if result.Token.TokenHash != models.HashToken(result.Plaintext) {
++					t.Error("persisted hash does not match HashToken(plaintext)")
++				}
++				if result.Token.TokenPrefix != result.Plaintext[:8] {
++					t.Errorf("TokenPrefix = %q, want first 8 chars %q", result.Token.TokenPrefix, result.Plaintext[:8])
++				}
++				if !result.Token.IsActive {
++					t.Error("new token should be active")
++				}
++			},
++		},
++		{
++			name: "project_token_prefix",
++			req: CreateTokenRequest{
++				Name:      "Project Token",
++				Scope:     models.ScopeProject,
++				ProjectID: &projectID,
++			},
++			checkFn: func(t *testing.T, result *CreateTokenResult) {
++				if !strings.HasPrefix(result.Plaintext, "plk_p_") {
++					t.Errorf("project token should start with plk_p_, got %s", result.Plaintext[:min(20, len(result.Plaintext))])
++				}
++			},
++		},
++		{
++			name: "global_with_project_id_rejected",
++			req: CreateTokenRequest{
++				Name:      "Bad Token",
++				Scope:     models.ScopeGlobal,
++				ProjectID: &projectID,
++			},
++			wantErr: true,
++		},
++		{
++			name: "project_without_project_id_rejected",
++			req: CreateTokenRequest{
++				Name:  "Bad Token",
++				Scope: models.ScopeProject,
++			},
++			wantErr: true,
++		},
++		{
++			name: "empty_name_rejected",
++			req: CreateTokenRequest{
++				Scope: models.ScopeGlobal,
++			},
++			wantErr: true,
++		},
++	}
++
++	for _, tt := range tests {
++		t.Run(tt.name, func(t *testing.T) {
++			repo := &mockAPITokenRepo{}
++			projectRepo := &mockProjectRepoForToken{}
++			svc := NewAPITokenService(repo, projectRepo)
++
++			result, err := svc.Create(context.Background(), tt.req)
++			if tt.wantErr {
++				if err == nil {
++					t.Error("expected error, got nil")
++				}
++				return
++			}
++			if err != nil {
++				t.Fatalf("unexpected error: %v", err)
++			}
++			if tt.checkFn != nil {
++				tt.checkFn(t, result)
++			}
++		})
++	}
++}
++
++func TestAPITokenService_ValidateToken(t *testing.T) {
++	plaintext := "plk_g_testtoken123"
++	hash := models.HashToken(plaintext)
++
++	expiredTime := time.Now().Add(-1 * time.Hour)
++	futureTime := time.Now().Add(24 * time.Hour)
++
++	tests := []struct {
++		name        string
++		plaintext   string
++		repoToken   *models.APIToken
++		repoErr     error
++		wantErr     error
++		wantSuccess bool
++	}{
++		{
++			name:      "valid_non_expired_token",
++			plaintext: plaintext,
++			repoToken: &models.APIToken{
++				ID:       uuid.New(),
++				IsActive: true,
++				Scope:    models.ScopeGlobal,
++			},
++			wantSuccess: true,
++		},
++		{
++			name:      "valid_with_future_expiry",
++			plaintext: plaintext,
++			repoToken: &models.APIToken{
++				ID:        uuid.New(),
++				IsActive:  true,
++				Scope:     models.ScopeGlobal,
++				ExpiresAt: &futureTime,
++			},
++			wantSuccess: true,
++		},
++		{
++			name:      "expired_token",
++			plaintext: plaintext,
++			repoToken: &models.APIToken{
++				ID:        uuid.New(),
++				IsActive:  true,
++				ExpiresAt: &expiredTime,
++			},
++			wantErr: domain.ErrTokenExpired,
++		},
++		{
++			name:      "not_found",
++			plaintext: "plk_g_unknown",
++			repoErr:   domain.ErrTokenNotFound,
++			wantErr:   domain.ErrTokenNotFound,
++		},
++	}
++
++	for _, tt := range tests {
++		t.Run(tt.name, func(t *testing.T) {
++			repo := &mockAPITokenRepo{
++				findActiveByHash: func(ctx context.Context, h string) (*models.APIToken, error) {
++					if tt.repoErr != nil {
++						return nil, tt.repoErr
++					}
++					if h == hash {
++						return tt.repoToken, nil
++					}
++					return nil, domain.ErrTokenNotFound
++				},
++				touchLastUsedFn: func(ctx context.Context, id uuid.UUID) error {
++					return nil // fire-and-forget, ignore
++				},
++			}
++			projectRepo := &mockProjectRepoForToken{}
++			svc := NewAPITokenService(repo, projectRepo)
++
++			result, err := svc.ValidateToken(context.Background(), tt.plaintext)
++			if tt.wantErr != nil {
++				if !errors.Is(err, tt.wantErr) {
++					t.Errorf("got err %v, want %v", err, tt.wantErr)
++				}
++				return
++			}
++			if err != nil {
++				t.Fatalf("unexpected error: %v", err)
++			}
++			if tt.wantSuccess && result == nil {
++				t.Error("expected non-nil token result")
++			}
++		})
++	}
++}
++
++func TestAPITokenService_AuthorizeProject(t *testing.T) {
++	projectID := uuid.New()
++	otherProjectID := uuid.New()
++
++	tests := []struct {
++		name      string
++		token     *models.APIToken
++		projectID uuid.UUID
++		wantErr   bool
++	}{
++		{
++			name:      "global_always_allowed",
++			token:     &models.APIToken{Scope: models.ScopeGlobal},
++			projectID: projectID,
++			wantErr:   false,
++		},
++		{
++			name:      "project_scope_own_project",
++			token:     &models.APIToken{Scope: models.ScopeProject, ProjectID: &projectID},
++			projectID: projectID,
++			wantErr:   false,
++		},
++		{
++			name:      "project_scope_other_project",
++			token:     &models.APIToken{Scope: models.ScopeProject, ProjectID: &projectID},
++			projectID: otherProjectID,
++			wantErr:   true,
++		},
++	}
++
++	for _, tt := range tests {
++		t.Run(tt.name, func(t *testing.T) {
++			svc := NewAPITokenService(&mockAPITokenRepo{}, &mockProjectRepoForToken{})
++			err := svc.AuthorizeProject(tt.token, tt.projectID)
++			if tt.wantErr && err == nil {
++				t.Error("expected error, got nil")
++			}
++			if !tt.wantErr && err != nil {
++				t.Errorf("unexpected error: %v", err)
++			}
++		})
++	}
++}
++
++func TestAPITokenService_Regenerate(t *testing.T) {
++	tokenID := uuid.New()
++	projectID := uuid.New()
++	expiresAt := time.Now().Add(24 * time.Hour)
++
++	oldToken := &models.APIToken{
++		ID:        tokenID,
++		Name:      "My Token",
++		Scope:     models.ScopeProject,
++		ProjectID: &projectID,
++		IsActive:  true,
++		ExpiresAt: &expiresAt,
++		CreatedBy: "user",
++	}
++
++	deactivateCalled := false
++	repo := &mockAPITokenRepo{
++		getByIDFn: func(ctx context.Context, id uuid.UUID) (*models.APIToken, error) {
++			if id == tokenID {
++				return oldToken, nil
++			}
++			return nil, domain.ErrTokenNotFound
++		},
++		deactivateFn: func(ctx context.Context, id uuid.UUID) error {
++			deactivateCalled = true
++			return nil
++		},
++	}
++
++	svc := NewAPITokenService(repo, &mockProjectRepoForToken{})
++	result, err := svc.Regenerate(context.Background(), tokenID)
++	if err != nil {
++		t.Fatalf("unexpected error: %v", err)
++	}
++
++	if !deactivateCalled {
++		t.Error("expected old token to be deactivated")
++	}
++	if result.Token.ID == tokenID {
++		t.Error("regenerated token should have a new ID")
++	}
++	if result.Token.Name != oldToken.Name {
++		t.Errorf("name not preserved: got %q, want %q", result.Token.Name, oldToken.Name)
++	}
++	if result.Token.Scope != oldToken.Scope {
++		t.Errorf("scope not preserved: got %q, want %q", result.Token.Scope, oldToken.Scope)
++	}
++	if result.Plaintext == "" {
++		t.Error("regenerated token should return a non-empty plaintext")
++	}
++	if !strings.HasPrefix(result.Plaintext, "plk_p_") {
++		t.Errorf("project token should start with plk_p_, got: %s", result.Plaintext[:min(20, len(result.Plaintext))])
++	}
++}
++
++func min(a, b int) int {
++	if a < b {
++		return a
++	}
++	return b
++}
+diff --git a/backend/migrations/000010_api_tokens.down.sql b/backend/migrations/000010_api_tokens.down.sql
+new file mode 100644
+index 0000000..a844841
+--- /dev/null
++++ b/backend/migrations/000010_api_tokens.down.sql
+@@ -0,0 +1 @@
++DROP TABLE IF EXISTS api_tokens;
+diff --git a/backend/migrations/000010_api_tokens.up.sql b/backend/migrations/000010_api_tokens.up.sql
+new file mode 100644
+index 0000000..232bbc1
+--- /dev/null
++++ b/backend/migrations/000010_api_tokens.up.sql
+@@ -0,0 +1,27 @@
++CREATE TABLE IF NOT EXISTS api_tokens (
++    id           UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
++    name         TEXT        NOT NULL,
++    token_hash   TEXT        NOT NULL UNIQUE,
++    token_prefix TEXT        NOT NULL,
++    scope        TEXT        NOT NULL CHECK (scope IN ('global', 'project')),
++    project_id   UUID        REFERENCES projects(id) ON DELETE CASCADE,
++    is_active    BOOLEAN     NOT NULL DEFAULT TRUE,
++    expires_at   TIMESTAMPTZ,
++    last_used_at TIMESTAMPTZ,
++    created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
++    created_by   TEXT        NOT NULL DEFAULT 'user',
++    CONSTRAINT chk_project_scope CHECK (
++        (scope = 'global' AND project_id IS NULL) OR
++        (scope = 'project' AND project_id IS NOT NULL)
++    )
++);
++
++-- Partial index for fast hash lookup of active tokens
++CREATE UNIQUE INDEX idx_api_tokens_hash
++    ON api_tokens (token_hash)
++    WHERE is_active = true;
++
++-- Partial index for listing tokens by project (active only)
++CREATE INDEX idx_api_tokens_project
++    ON api_tokens (project_id)
++    WHERE is_active = true;
+diff --git a/frontend/src/app/app.routes.ts b/frontend/src/app/app.routes.ts
+index 728b070..2d7bff2 100644
+--- a/frontend/src/app/app.routes.ts
++++ b/frontend/src/app/app.routes.ts
+@@ -19,6 +19,11 @@ export const routes: Routes = [
+         loadChildren: () =>
+           import('./features/projects/projects.routes').then(m => m.PROJECT_ROUTES),
+       },
++      {
++        path: 'settings/api-tokens',
++        loadComponent: () =>
++          import('./features/projects/api-tokens/api-tokens.component').then(m => m.ApiTokensComponent),
++      },
+     ],
+   },
+   { path: '**', redirectTo: 'projects' },
+diff --git a/frontend/src/app/core/models/api-token.ts b/frontend/src/app/core/models/api-token.ts
+new file mode 100644
+index 0000000..748cf60
+--- /dev/null
++++ b/frontend/src/app/core/models/api-token.ts
+@@ -0,0 +1,26 @@
++export type TokenScope = 'global' | 'project';
++
++export interface ApiToken {
++  id: string;
++  name: string;
++  token_prefix: string;
++  scope: TokenScope;
++  project_id: string | null;
++  is_active: boolean;
++  expires_at: string | null;
++  last_used_at: string | null;
++  created_at: string;
++  created_by: string;
++}
++
++export interface CreateApiTokenRequest {
++  name: string;
++  scope: TokenScope;
++  project_id?: string | null;
++  expires_at?: string | null;
++}
++
++/** Response shape for Create and Regenerate — includes the one-time plaintext. */
++export interface ApiTokenWithSecret extends ApiToken {
++  token: string;
++}
+diff --git a/frontend/src/app/core/services/api-token.service.spec.ts b/frontend/src/app/core/services/api-token.service.spec.ts
+new file mode 100644
+index 0000000..467c2af
+--- /dev/null
++++ b/frontend/src/app/core/services/api-token.service.spec.ts
+@@ -0,0 +1,95 @@
++import { TestBed } from '@angular/core/testing';
++import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
++import { provideZonelessChangeDetection } from '@angular/core';
++import { ApiTokenService } from './api-token.service';
++import { environment } from '../../../environments/environment';
++import { ApiToken, ApiTokenWithSecret } from '../models/api-token';
++
++describe('ApiTokenService', () => {
++  let service: ApiTokenService;
++  let httpMock: HttpTestingController;
++
++  const mockToken: ApiToken = {
++    id: 'token-uuid-1',
++    name: 'Test Token',
++    token_prefix: 'plk_g_ab',
++    scope: 'global',
++    project_id: null,
++    is_active: true,
++    expires_at: null,
++    last_used_at: null,
++    created_at: '2026-05-28T00:00:00Z',
++    created_by: 'user',
++  };
++
++  beforeEach(() => {
++    TestBed.configureTestingModule({
++      imports: [HttpClientTestingModule],
++      providers: [provideZonelessChangeDetection()],
++    });
++    service = TestBed.inject(ApiTokenService);
++    httpMock = TestBed.inject(HttpTestingController);
++  });
++
++  afterEach(() => {
++    httpMock.verify();
++  });
++
++  it('should be created', () => {
++    expect(service).toBeTruthy();
++  });
++
++  it('list() should GET /api-tokens and return token array', () => {
++    service.list().subscribe(tokens => {
++      expect(tokens.length).toBe(1);
++      expect(tokens[0].name).toBe('Test Token');
++    });
++
++    const req = httpMock.expectOne(`${environment.apiUrl}/api-tokens`);
++    expect(req.request.method).toBe('GET');
++    req.flush({ data: [mockToken], pagination: { total: 1, limit: 0, offset: 0 } });
++  });
++
++  it('listForProject() should GET /projects/:id/api-tokens', () => {
++    service.listForProject('project-uuid').subscribe(tokens => {
++      expect(tokens).toBeDefined();
++    });
++
++    const req = httpMock.expectOne(`${environment.apiUrl}/projects/project-uuid/api-tokens`);
++    expect(req.request.method).toBe('GET');
++    req.flush({ data: [], pagination: { total: 0, limit: 0, offset: 0 } });
++  });
++
++  it('create() should POST /api-tokens and return token with plaintext', () => {
++    const withSecret: ApiTokenWithSecret = { ...mockToken, token: 'plk_g_plaintextvalue' };
++
++    service.create({ name: 'My Token', scope: 'global' }).subscribe(result => {
++      expect(result.token).toBe('plk_g_plaintextvalue');
++    });
++
++    const req = httpMock.expectOne(`${environment.apiUrl}/api-tokens`);
++    expect(req.request.method).toBe('POST');
++    expect(req.request.body.name).toBe('My Token');
++    req.flush(withSecret);
++  });
++
++  it('regenerate() should POST /api-tokens/:id/regenerate', () => {
++    const withSecret: ApiTokenWithSecret = { ...mockToken, token: 'plk_g_newplaintext' };
++
++    service.regenerate('token-uuid-1').subscribe(result => {
++      expect(result.token).toBe('plk_g_newplaintext');
++    });
++
++    const req = httpMock.expectOne(`${environment.apiUrl}/api-tokens/token-uuid-1/regenerate`);
++    expect(req.request.method).toBe('POST');
++    req.flush(withSecret);
++  });
++
++  it('delete() should DELETE /api-tokens/:id', () => {
++    service.delete('token-uuid-1').subscribe();
++
++    const req = httpMock.expectOne(`${environment.apiUrl}/api-tokens/token-uuid-1`);
++    expect(req.request.method).toBe('DELETE');
++    req.flush(null);
++  });
++});
+diff --git a/frontend/src/app/core/services/api-token.service.ts b/frontend/src/app/core/services/api-token.service.ts
+new file mode 100644
+index 0000000..85deb7f
+--- /dev/null
++++ b/frontend/src/app/core/services/api-token.service.ts
+@@ -0,0 +1,40 @@
++import { inject, Injectable } from '@angular/core';
++import { HttpClient } from '@angular/common/http';
++import { Observable } from 'rxjs';
++import { map } from 'rxjs/operators';
++import { environment } from '../../../environments/environment';
++import { ApiToken, ApiTokenWithSecret, CreateApiTokenRequest } from '../models/api-token';
++import { ListResponse } from '../models/task.model';
++
++@Injectable({ providedIn: 'root' })
++export class ApiTokenService {
++  private readonly http = inject(HttpClient);
++
++  list(): Observable<ApiToken[]> {
++    return this.http
++      .get<ListResponse<ApiToken>>(`${environment.apiUrl}/api-tokens`)
++      .pipe(map(resp => resp.data));
++  }
++
++  listForProject(projectId: string): Observable<ApiToken[]> {
++    return this.http
++      .get<ListResponse<ApiToken>>(`${environment.apiUrl}/projects/${projectId}/api-tokens`)
++      .pipe(map(resp => resp.data));
++  }
++
++  getById(id: string): Observable<ApiToken> {
++    return this.http.get<ApiToken>(`${environment.apiUrl}/api-tokens/${id}`);
++  }
++
++  create(req: CreateApiTokenRequest): Observable<ApiTokenWithSecret> {
++    return this.http.post<ApiTokenWithSecret>(`${environment.apiUrl}/api-tokens`, req);
++  }
++
++  regenerate(id: string): Observable<ApiTokenWithSecret> {
++    return this.http.post<ApiTokenWithSecret>(`${environment.apiUrl}/api-tokens/${id}/regenerate`, {});
++  }
++
++  delete(id: string): Observable<void> {
++    return this.http.delete<void>(`${environment.apiUrl}/api-tokens/${id}`);
++  }
++}
+diff --git a/frontend/src/app/features/projects/api-tokens/api-tokens.component.spec.ts b/frontend/src/app/features/projects/api-tokens/api-tokens.component.spec.ts
+new file mode 100644
+index 0000000..ed92267
+--- /dev/null
++++ b/frontend/src/app/features/projects/api-tokens/api-tokens.component.spec.ts
+@@ -0,0 +1,111 @@
++import { TestBed } from '@angular/core/testing';
++import { ComponentFixture } from '@angular/core/testing';
++import { provideZonelessChangeDetection } from '@angular/core';
++import { ActivatedRoute } from '@angular/router';
++import { of } from 'rxjs';
++import { ApiTokensComponent } from './api-tokens.component';
++import { ApiTokenService } from '../../../core/services/api-token.service';
++import { ProjectService } from '../../../core/services/project.service';
++import { ApiToken } from '../../../core/models/api-token';
++import { MessageService } from 'primeng/api';
++
++describe('ApiTokensComponent', () => {
++  let component: ApiTokensComponent;
++  let fixture: ComponentFixture<ApiTokensComponent>;
++
++  const mockToken: ApiToken = {
++    id: 'token-1',
++    name: 'Test Token',
++    token_prefix: 'plk_g_ab',
++    scope: 'global',
++    project_id: null,
++    is_active: true,
++    expires_at: null,
++    last_used_at: null,
++    created_at: '2026-05-28T00:00:00Z',
++    created_by: 'user',
++  };
++
++  const apiTokenServiceMock = {
++    list: () => of([mockToken]),
++    listForProject: (_id: string) => of([mockToken]),
++    create: (_req: unknown) => of({ ...mockToken, token: 'plk_g_plaintextvalue' }),
++    regenerate: (_id: string) => of({ ...mockToken, token: 'plk_g_newtoken' }),
++    delete: (_id: string) => of(undefined),
++  };
++
++  const projectServiceMock = {
++    getById: (_id: string) => of({ id: 'project-uuid', name: 'Test Project', slug: 'test-project', status: 'active' }),
++  };
++
++  beforeEach(async () => {
++    await TestBed.configureTestingModule({
++      imports: [ApiTokensComponent],
++      providers: [
++        provideZonelessChangeDetection(),
++        { provide: ApiTokenService, useValue: apiTokenServiceMock },
++        { provide: ProjectService, useValue: projectServiceMock },
++        {
++          provide: ActivatedRoute,
++          useValue: {
++            snapshot: { paramMap: { get: () => null } },
++            paramMap: of(new Map()),
++          },
++        },
++        MessageService,
++      ],
++    }).compileComponents();
++
++    fixture = TestBed.createComponent(ApiTokensComponent);
++    component = fixture.componentInstance;
++    fixture.detectChanges();
++  });
++
++  it('should create', () => {
++    expect(component).toBeTruthy();
++  });
++
++  it('should load tokens on init in global view', () => {
++    expect(component.isGlobalView()).toBe(true);
++    expect(component.tokens().length).toBe(1);
++    expect(component.tokens()[0].name).toBe('Test Token');
++  });
++
++  it('should open create form dialog', () => {
++    expect(component.createDialogVisible).toBe(false);
++    component.openCreateForm();
++    expect(component.createDialogVisible).toBe(true);
++  });
++
++  it('should show new token modal after create', () => {
++    component.openCreateForm();
++    component.createForm.setValue({ name: 'My Token', scope: 'global', expires_at: null });
++    component.submitCreate();
++
++    expect(component.newTokenDialogVisible).toBe(true);
++    expect(component.newTokenPlaintext()).toBe('plk_g_plaintextvalue');
++  });
++
++  it('should close new token dialog and clear plaintext', () => {
++    component.newTokenPlaintext.set('plk_g_sometoken');
++    component.newTokenDialogVisible = true;
++    component.closeNewTokenDialog();
++
++    expect(component.newTokenDialogVisible).toBe(false);
++    expect(component.newTokenPlaintext()).toBe('');
++  });
++
++  it('isExpired() should return false for tokens without expires_at', () => {
++    expect(component.isExpired(mockToken)).toBe(false);
++  });
++
++  it('isExpired() should return true for expired tokens', () => {
++    const expired: ApiToken = { ...mockToken, expires_at: '2020-01-01T00:00:00Z' };
++    expect(component.isExpired(expired)).toBe(true);
++  });
++
++  it('isExpired() should return false for future expiry', () => {
++    const future: ApiToken = { ...mockToken, expires_at: '2099-01-01T00:00:00Z' };
++    expect(component.isExpired(future)).toBe(false);
++  });
++});
+diff --git a/frontend/src/app/features/projects/api-tokens/api-tokens.component.ts b/frontend/src/app/features/projects/api-tokens/api-tokens.component.ts
+new file mode 100644
+index 0000000..f1e7408
+--- /dev/null
++++ b/frontend/src/app/features/projects/api-tokens/api-tokens.component.ts
+@@ -0,0 +1,489 @@
++import {
++  ChangeDetectionStrategy,
++  Component,
++  DestroyRef,
++  OnInit,
++  inject,
++  signal,
++  computed,
++} from '@angular/core';
++import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
++import { ActivatedRoute, RouterLink } from '@angular/router';
++import { FormsModule, ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
++import { switchMap } from 'rxjs/operators';
++import { ConfirmationService, MessageService } from 'primeng/api';
++import { ButtonModule } from 'primeng/button';
++import { InputTextModule } from 'primeng/inputtext';
++import { SelectModule } from 'primeng/select';
++import { TagModule } from 'primeng/tag';
++import { DialogModule } from 'primeng/dialog';
++import { ConfirmDialogModule } from 'primeng/confirmdialog';
++import { ToastModule } from 'primeng/toast';
++import { DatePickerModule } from 'primeng/datepicker';
++import { ApiTokenService } from '../../../core/services/api-token.service';
++import { ProjectService } from '../../../core/services/project.service';
++import { ApiToken, ApiTokenWithSecret, CreateApiTokenRequest, TokenScope } from '../../../core/models/api-token';
++
++@Component({
++  selector: 'app-api-tokens',
++  standalone: true,
++  changeDetection: ChangeDetectionStrategy.OnPush,
++  imports: [
++    RouterLink,
++    FormsModule,
++    ReactiveFormsModule,
++    ButtonModule,
++    InputTextModule,
++    SelectModule,
++    TagModule,
++    DialogModule,
++    ConfirmDialogModule,
++    ToastModule,
++    DatePickerModule,
++  ],
++  providers: [ConfirmationService, MessageService],
++  template: `
++    <p-toast />
++    <p-confirmDialog />
++
++    <div class="page-header">
++      <h2>API Tokens</h2>
++      <p-button label="New Token" icon="pi pi-plus" (onClick)="openCreateForm()" />
++    </div>
++
++    @if (loading()) {
++      <p>Loading...</p>
++    } @else {
++      <table class="tokens-table">
++        <thead>
++          <tr>
++            <th>Name</th>
++            <th>Prefix</th>
++            <th>Scope</th>
++            @if (isGlobalView()) {
++              <th>Project</th>
++            }
++            <th>Status</th>
++            <th>Expires</th>
++            <th>Last Used</th>
++            <th>Actions</th>
++          </tr>
++        </thead>
++        <tbody>
++          @for (token of tokens(); track token.id) {
++            <tr [class.inactive-row]="!token.is_active">
++              <td>{{ token.name }}</td>
++              <td><code class="token-prefix">{{ token.token_prefix }}••••••••</code></td>
++              <td><p-tag [value]="token.scope" [severity]="token.scope === 'global' ? 'info' : 'secondary'" /></td>
++              @if (isGlobalView()) {
++                <td>{{ token.project_id ?? '—' }}</td>
++              }
++              <td>
++                @if (token.is_active) {
++                  <p-tag value="active" severity="success" />
++                } @else {
++                  <p-tag value="inactive" severity="danger" />
++                }
++              </td>
++              <td>
++                @if (token.expires_at) {
++                  @if (isExpired(token)) {
++                    <p-tag [value]="formatDate(token.expires_at)" severity="danger" />
++                  } @else {
++                    {{ formatDate(token.expires_at) }}
++                  }
++                } @else {
++                  <span class="muted">Never</span>
++                }
++              </td>
++              <td>{{ token.last_used_at ? formatDate(token.last_used_at) : '—' }}</td>
++              <td class="actions-cell">
++                <p-button icon="pi pi-refresh" [text]="true" size="small" pTooltip="Regenerate" (onClick)="confirmRegenerate(token)" />
++                <p-button icon="pi pi-trash" [text]="true" size="small" severity="danger" pTooltip="Delete" (onClick)="confirmDelete(token)" />
++              </td>
++            </tr>
++          } @empty {
++            <tr>
++              <td [attr.colspan]="isGlobalView() ? 8 : 7" class="empty-cell">No API tokens yet. Create one to get started.</td>
++            </tr>
++          }
++        </tbody>
++      </table>
++    }
++
++    <!-- Create form dialog -->
++    <p-dialog
++      header="Create API Token"
++      [(visible)]="createDialogVisible"
++      [modal]="true"
++      [closable]="true"
++      [dismissableMask]="false"
++      [style]="{ width: '480px' }"
++    >
++      <form [formGroup]="createForm" (ngSubmit)="submitCreate()">
++        <div class="form-group">
++          <label>Name *</label>
++          <input pInputText formControlName="name" style="width: 100%;" placeholder="e.g. CI Agent Token" />
++        </div>
++        <div class="form-group">
++          <label>Scope</label>
++          <p-select
++            formControlName="scope"
++            [options]="scopeOptions"
++            optionLabel="label"
++            optionValue="value"
++            [disabled]="!isGlobalView()"
++            style="width: 100%;"
++          />
++        </div>
++        <div class="form-group">
++          <label>Expiry (optional)</label>
++          <p-datepicker
++            formControlName="expires_at"
++            [showTime]="false"
++            dateFormat="yy-mm-dd"
++            placeholder="No expiry"
++            style="width: 100%;"
++          />
++        </div>
++        <div class="dialog-actions">
++          <p-button label="Cancel" severity="secondary" (onClick)="closeCreateForm()" />
++          <p-button label="Create" type="submit" [disabled]="createForm.invalid" />
++        </div>
++      </form>
++    </p-dialog>
++
++    <!-- One-time token modal -->
++    <p-dialog
++      [header]="newTokenDialogHeader()"
++      [(visible)]="newTokenDialogVisible"
++      [modal]="true"
++      [closable]="true"
++      [dismissableMask]="false"
++      [closeOnEscape]="false"
++      [style]="{ width: '560px' }"
++    >
++      <div class="token-reveal">
++        <div class="token-warning">
++          <i class="pi pi-exclamation-triangle"></i>
++          <strong>Copy this token now.</strong> It will not be shown again.
++        </div>
++        <div class="token-value">
++          <code>{{ newTokenPlaintext() }}</code>
++          <p-button icon="pi pi-copy" [text]="true" size="small" (onClick)="copyToken()" pTooltip="Copy to clipboard" />
++        </div>
++      </div>
++      <ng-template #footer>
++        <p-button label="I've copied the token" (onClick)="closeNewTokenDialog()" />
++      </ng-template>
++    </p-dialog>
++  `,
++  styles: [`
++    :host {
++      display: block;
++      padding: 1.5rem;
++      max-width: 1100px;
++    }
++
++    .page-header {
++      display: flex;
++      align-items: center;
++      justify-content: space-between;
++      margin-bottom: 1.5rem;
++    }
++
++    .page-header h2 {
++      margin: 0;
++      font-size: 1.5rem;
++      font-weight: 600;
++    }
++
++    .tokens-table {
++      width: 100%;
++      border-collapse: collapse;
++      background: var(--p-surface-card);
++      border-radius: 8px;
++      overflow: hidden;
++      border: 1px solid var(--p-surface-border);
++    }
++
++    .tokens-table th,
++    .tokens-table td {
++      padding: 0.75rem 1rem;
++      text-align: left;
++      border-bottom: 1px solid var(--p-surface-border);
++    }
++
++    .tokens-table th {
++      font-size: 0.75rem;
++      font-weight: 600;
++      text-transform: uppercase;
++      letter-spacing: 0.05em;
++      color: var(--p-text-muted-color);
++      background: var(--p-surface-ground);
++    }
++
++    .tokens-table tbody tr:last-child td {
++      border-bottom: none;
++    }
++
++    .tokens-table tbody tr:hover {
++      background: var(--p-surface-hover);
++    }
++
++    .inactive-row {
++      opacity: 0.5;
++      text-decoration: line-through;
++    }
++
++    .token-prefix {
++      font-family: monospace;
++      background: var(--p-surface-ground);
++      padding: 0.15rem 0.4rem;
++      border-radius: 4px;
++      font-size: 0.85rem;
++    }
++
++    .actions-cell {
++      display: flex;
++      gap: 0.25rem;
++    }
++
++    .empty-cell {
++      text-align: center;
++      color: var(--p-text-muted-color);
++      padding: 2rem;
++    }
++
++    .muted {
++      color: var(--p-text-muted-color);
++    }
++
++    .form-group {
++      display: flex;
++      flex-direction: column;
++      gap: 0.4rem;
++      margin-bottom: 1rem;
++    }
++
++    .dialog-actions {
++      display: flex;
++      justify-content: flex-end;
++      gap: 0.5rem;
++      margin-top: 1.5rem;
++    }
++
++    .token-reveal {
++      display: flex;
++      flex-direction: column;
++      gap: 1rem;
++    }
++
++    .token-warning {
++      display: flex;
++      align-items: center;
++      gap: 0.5rem;
++      color: var(--p-orange-500);
++      background: var(--p-orange-50);
++      border: 1px solid var(--p-orange-200);
++      border-radius: 6px;
++      padding: 0.75rem 1rem;
++    }
++
++    .token-value {
++      display: flex;
++      align-items: center;
++      gap: 0.5rem;
++      background: var(--p-surface-ground);
++      border-radius: 6px;
++      padding: 0.75rem 1rem;
++      word-break: break-all;
++    }
++
++    .token-value code {
++      flex: 1;
++      font-family: monospace;
++      font-size: 0.9rem;
++    }
++  `],
++})
++export class ApiTokensComponent implements OnInit {
++  private readonly apiTokenService = inject(ApiTokenService);
++  private readonly projectService = inject(ProjectService);
++  private readonly route = inject(ActivatedRoute);
++  private readonly destroyRef = inject(DestroyRef);
++  private readonly confirmationService = inject(ConfirmationService);
++  private readonly messageService = inject(MessageService);
++  private readonly fb = inject(FormBuilder);
++
++  readonly tokens = signal<ApiToken[]>([]);
++  readonly loading = signal(false);
++  readonly projectId = signal<string | null>(null);
++
++  /** True when we're on the global /settings/api-tokens route (no slug). */
++  readonly isGlobalView = computed(() => this.projectId() === null);
++
++  createDialogVisible = false;
++  newTokenDialogVisible = false;
++  readonly newTokenPlaintext = signal('');
++  readonly newTokenDialogHeader = signal('New Token Created');
++
++  readonly scopeOptions = [
++    { label: 'Global', value: 'global' as TokenScope },
++    { label: 'Project', value: 'project' as TokenScope },
++  ];
++
++  readonly createForm = this.fb.nonNullable.group({
++    name: ['', Validators.required],
++    scope: ['global' as TokenScope],
++    expires_at: [null as Date | null],
++  });
++
++  ngOnInit(): void {
++    const slug = this.route.snapshot.paramMap.get('slug');
++
++    if (slug) {
++      // Project-scoped route: resolve slug → projectId
++      this.projectService
++        .getById(slug)
++        .pipe(takeUntilDestroyed(this.destroyRef))
++        .subscribe(project => {
++          this.projectId.set(project.id);
++          // Lock scope to project for project routes
++          this.createForm.controls.scope.setValue('project');
++          this.loadTokens();
++        });
++    } else {
++      // Global route
++      this.projectId.set(null);
++      this.loadTokens();
++    }
++  }
++
++  loadTokens(): void {
++    this.loading.set(true);
++    const pid = this.projectId();
++    const obs = pid
++      ? this.apiTokenService.listForProject(pid)
++      : this.apiTokenService.list();
++
++    obs.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
++      next: tokens => {
++        this.tokens.set(tokens);
++        this.loading.set(false);
++      },
++      error: () => this.loading.set(false),
++    });
++  }
++
++  openCreateForm(): void {
++    const pid = this.projectId();
++    this.createForm.reset({
++      name: '',
++      scope: pid ? 'project' : 'global',
++      expires_at: null,
++    });
++    this.createDialogVisible = true;
++  }
++
++  closeCreateForm(): void {
++    this.createDialogVisible = false;
++  }
++
++  submitCreate(): void {
++    if (this.createForm.invalid) return;
++    const { name, scope, expires_at } = this.createForm.getRawValue();
++
++    const req: CreateApiTokenRequest = {
++      name,
++      scope,
++      project_id: scope === 'project' ? (this.projectId() ?? undefined) : null,
++      expires_at: expires_at ? (expires_at as Date).toISOString() : null,
++    };
++
++    this.apiTokenService
++      .create(req)
++      .pipe(takeUntilDestroyed(this.destroyRef))
++      .subscribe({
++        next: (result: ApiTokenWithSecret) => {
++          this.closeCreateForm();
++          this.newTokenPlaintext.set(result.token);
++          this.newTokenDialogHeader.set('Token Created — Copy Now');
++          this.newTokenDialogVisible = true;
++          this.loadTokens();
++        },
++        error: () => {
++          this.messageService.add({ severity: 'error', summary: 'Error', detail: 'Failed to create token' });
++        },
++      });
++  }
++
++  confirmRegenerate(token: ApiToken): void {
++    this.confirmationService.confirm({
++      message: `Regenerate token "${token.name}"? The old token will stop working immediately.`,
++      header: 'Regenerate Token',
++      icon: 'pi pi-exclamation-triangle',
++      accept: () => this.regenerate(token.id),
++    });
++  }
++
++  regenerate(id: string): void {
++    this.apiTokenService
++      .regenerate(id)
++      .pipe(takeUntilDestroyed(this.destroyRef))
++      .subscribe({
++        next: (result: ApiTokenWithSecret) => {
++          this.newTokenPlaintext.set(result.token);
++          this.newTokenDialogHeader.set('Token Regenerated — Copy Now');
++          this.newTokenDialogVisible = true;
++          this.loadTokens();
++        },
++        error: () => {
++          this.messageService.add({ severity: 'error', summary: 'Error', detail: 'Failed to regenerate token' });
++        },
++      });
++  }
++
++  confirmDelete(token: ApiToken): void {
++    this.confirmationService.confirm({
++      message: `Delete token "${token.name}"? This cannot be undone.`,
++      header: 'Delete Token',
++      icon: 'pi pi-exclamation-triangle',
++      accept: () => this.deleteToken(token.id),
++    });
++  }
++
++  deleteToken(id: string): void {
++    this.apiTokenService
++      .delete(id)
++      .pipe(takeUntilDestroyed(this.destroyRef))
++      .subscribe({
++        next: () => this.loadTokens(),
++        error: () => {
++          this.messageService.add({ severity: 'error', summary: 'Error', detail: 'Failed to delete token' });
++        },
++      });
++  }
++
++  closeNewTokenDialog(): void {
++    this.newTokenDialogVisible = false;
++    this.newTokenPlaintext.set('');
++  }
++
++  copyToken(): void {
++    const plaintext = this.newTokenPlaintext();
++    if (plaintext) {
++      navigator.clipboard.writeText(plaintext);
++      this.messageService.add({ severity: 'success', summary: 'Copied', detail: 'Token copied to clipboard' });
++    }
++  }
++
++  isExpired(token: ApiToken): boolean {
++    if (!token.expires_at) return false;
++    return new Date(token.expires_at) < new Date();
++  }
++
++  formatDate(dateStr: string): string {
++    return new Date(dateStr).toLocaleDateString();
++  }
++}
+diff --git a/frontend/src/app/features/projects/projects.routes.ts b/frontend/src/app/features/projects/projects.routes.ts
+index b7ed1f9..c0ed445 100644
+--- a/frontend/src/app/features/projects/projects.routes.ts
++++ b/frontend/src/app/features/projects/projects.routes.ts
+@@ -18,6 +18,11 @@ export const PROJECT_ROUTES: Routes = [
+     loadComponent: () =>
+       import('./custom-fields/custom-fields.component').then(m => m.CustomFieldsComponent),
+   },
++  {
++    path: ':slug/settings/api-tokens',
++    loadComponent: () =>
++      import('./api-tokens/api-tokens.component').then(m => m.ApiTokensComponent),
++  },
+   {
+     path: ':slug/tasks/:taskNumber',
+     loadComponent: () =>
+diff --git a/frontend/src/app/layout/app-shell/app-shell.component.html b/frontend/src/app/layout/app-shell/app-shell.component.html
+index ddbc913..4236d27 100644
+--- a/frontend/src/app/layout/app-shell/app-shell.component.html
++++ b/frontend/src/app/layout/app-shell/app-shell.component.html
+@@ -28,9 +28,19 @@
+                 <i class="pi pi-cog" style="font-size: 0.75rem;"></i>
+                 <span class="subitem-name">Custom Fields</span>
+               </a>
++              <a [routerLink]="['/projects', p.slug, 'settings', 'api-tokens']" routerLinkActive="active" class="nav-subitem nav-subitem-nested" title="API Tokens">
++                <i class="pi pi-key" style="font-size: 0.75rem;"></i>
++                <span class="subitem-name">API Tokens</span>
++              </a>
+             }
+           </div>
+         }
++        <a routerLink="/settings/api-tokens" routerLinkActive="active" class="nav-item">
++          <i class="pi pi-key"></i>
++          @if (!sidebarCollapsed()) {
++            <span>API Tokens</span>
++          }
++        </a>
+       </nav>
+       <button class="sidebar-toggle" (click)="toggleSidebar()">
+         <i

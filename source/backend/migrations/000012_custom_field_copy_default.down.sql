@@ -1,0 +1,1 @@
+ALTER TABLE custom_field_definitions DROP COLUMN copy_checked_by_default;

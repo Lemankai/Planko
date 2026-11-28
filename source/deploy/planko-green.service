@@ -1,0 +1,45 @@
+# Planko API — slot green.
+#
+# Wersja referencyjna (źródło prawdy w repo). Identyczną jednostkę generuje
+# create-app.sh. Po zmianie zaktualizuj na serwerze:
+#   sudo cp deploy/planko-green.service /etc/systemd/system/planko-green.service
+#   sudo systemctl daemon-reload
+#
+# Port slotu jest ustawiany przez /opt/planko/config/.env.green (ładowany ostatni).
+
+[Unit]
+Description=planko API (green)
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=planko
+Group=planko
+# WorkingDirectory MUSI zawierać katalog migrations/ — backend migruje przy starcie
+# i czyta migracje ze ścieżki względnej "file://migrations".
+WorkingDirectory=/opt/planko/repo/backend
+EnvironmentFile=/opt/planko/config/.env
+EnvironmentFile=-/opt/planko/config/.env.green
+ExecStart=/opt/planko/bin/planko-green
+ExecStop=/bin/kill -SIGTERM $MAINPID
+TimeoutStopSec=20
+Restart=on-failure
+RestartSec=5
+StateDirectory=planko
+Environment=HOME=/var/lib/planko
+Environment=XDG_CACHE_HOME=/var/lib/planko/.cache
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+# Logi do journald (podgląd: journalctl -u planko-green -f)
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=planko-green
+
+[Install]
+WantedBy=multi-user.target

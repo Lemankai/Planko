@@ -1,0 +1,33 @@
+# Konfiguracja Caddy dla aplikacji planko.
+# UWAGA: zmień poniższą domenę na właściwą, ZANIM przeładujesz Caddy
+# (inaczej Let's Encrypt będzie bezskutecznie próbował wystawić certyfikat).
+planko.kubalemanski.com {
+    # API ma priorytet nad plikami statycznymi.
+    handle /api/* {
+        reverse_proxy localhost:9102
+    }
+
+    # Angular SPA — fallback do index.html dla routingu po stronie klienta.
+    handle {
+        root * /opt/planko/frontend/current
+        try_files {path} /index.html
+        file_server
+    }
+
+    encode zstd gzip
+
+    header {
+        X-Content-Type-Options nosniff
+        X-Frame-Options DENY
+        Referrer-Policy strict-origin-when-cross-origin
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        -Server
+    }
+
+    log {
+        output file /var/log/caddy/planko-access.log {
+            roll_size 50MiB
+            roll_keep 10
+        }
+    }
+}

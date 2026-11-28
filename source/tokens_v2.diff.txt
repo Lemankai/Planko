@@ -1,0 +1,379 @@
+diff --git a/backend/cmd/server/main.go b/backend/cmd/server/main.go
+index 59ef918..760aad7 100644
+--- a/backend/cmd/server/main.go
++++ b/backend/cmd/server/main.go
+@@ -130,6 +130,7 @@ func main() {
+ 
+ 	r.Group(func(r chi.Router) {
+ 		r.Use(mw.AuthMiddleware(apiTokenSvc, cfg.JWTSecret))
++		r.Use(mw.ProjectAuthMiddleware())
+ 
+ 		// Projects
+ 		r.Get("/api/v1/projects", projectHandler.List)
+diff --git a/backend/internal/handler/api_token_handler.go b/backend/internal/handler/api_token_handler.go
+index 75a3ddb..b2a943d 100644
+--- a/backend/internal/handler/api_token_handler.go
++++ b/backend/internal/handler/api_token_handler.go
+@@ -223,7 +223,7 @@ func (h *APITokenHandler) GetByID(w http.ResponseWriter, r *http.Request) {
+ // Delete handles DELETE /api/v1/api-tokens/{id}
+ //
+ // @Summary      Delete API token
+-// @Description  Hard-deletes an API token. JWT-only endpoint.
++// @Description  Deactivates (soft-delete) an API token. JWT-only endpoint.
+ // @Tags         APITokens
+ // @Produce      json
+ // @Param        id  path      string  true  "Token UUID"
+diff --git a/backend/internal/middleware/project_auth.go b/backend/internal/middleware/project_auth.go
+new file mode 100644
+index 0000000..7571f88
+--- /dev/null
++++ b/backend/internal/middleware/project_auth.go
+@@ -0,0 +1,62 @@
++package middleware
++
++import (
++	"net/http"
++	"strings"
++
++	"github.com/go-chi/chi/v5"
++	"github.com/google/uuid"
++	"taskboard/internal/domain/models"
++)
++
++// ProjectAuthMiddleware enforces project-scoped API token access control.
++// Must run after AuthMiddleware (which sets the auth token in context).
++func ProjectAuthMiddleware() func(http.Handler) http.Handler {
++	return func(next http.Handler) http.Handler {
++		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++			token, ok := GetAuthToken(r.Context())
++			if !ok || token.Scope == models.ScopeGlobal {
++				next.ServeHTTP(w, r)
++				return
++			}
++
++			projectID := extractProjectIDFromRequest(r)
++			if projectID == nil {
++				next.ServeHTTP(w, r)
++				return
++			}
++
++			if token.ProjectID == nil || *token.ProjectID != *projectID {
++				writeErrorJSON(w, http.StatusForbidden, "PROJECT_ACCESS_DENIED", "Token does not have access to this project")
++				return
++			}
++
++			next.ServeHTTP(w, r)
++		})
++	}
++}
++
++func extractProjectIDFromRequest(r *http.Request) *uuid.UUID {
++	path := r.URL.Path
++
++	if strings.Contains(path, "/projects/") {
++		raw := chi.URLParam(r, "id")
++		if raw == "" {
++			raw = chi.URLParam(r, "projectId")
++		}
++		if id, err := uuid.Parse(raw); err == nil {
++			return &id
++		}
++		return nil // slug — pass through
++	}
++
++	if path == "/api/v1/tasks" && r.Method == http.MethodGet {
++		if raw := r.URL.Query().Get("project_id"); raw != "" {
++			if id, err := uuid.Parse(raw); err == nil {
++				return &id
++			}
++		}
++	}
++
++	return nil
++}
+diff --git a/backend/internal/middleware/project_auth_test.go b/backend/internal/middleware/project_auth_test.go
+new file mode 100644
+index 0000000..5ca7b22
+--- /dev/null
++++ b/backend/internal/middleware/project_auth_test.go
+@@ -0,0 +1,127 @@
++package middleware
++
++import (
++	"context"
++	"net/http"
++	"net/http/httptest"
++	"testing"
++
++	"github.com/go-chi/chi/v5"
++	"github.com/google/uuid"
++	"taskboard/internal/domain/models"
++)
++
++func TestProjectAuthMiddleware(t *testing.T) {
++	projectA := uuid.New()
++	projectB := uuid.New()
++
++	projectTokenA := &models.APIToken{
++		Scope:     models.ScopeProject,
++		ProjectID: &projectA,
++		IsActive:  true,
++	}
++	globalToken := &models.APIToken{
++		Scope:    models.ScopeGlobal,
++		IsActive: true,
++	}
++
++	tests := []struct {
++		name       string
++		token      *models.APIToken // nil = JWT user (no token in context)
++		path       string
++		method     string
++		urlParamID string // set as chi "id" param
++		queryParam string // project_id query param
++		wantStatus int
++	}{
++		{
++			name:       "jwt_user_passes_through",
++			token:      nil,
++			path:       "/api/v1/projects/some-uuid",
++			method:     http.MethodGet,
++			urlParamID: projectB.String(),
++			wantStatus: http.StatusOK,
++		},
++		{
++			name:       "global_token_any_project",
++			token:      globalToken,
++			path:       "/api/v1/projects/" + projectB.String(),
++			method:     http.MethodGet,
++			urlParamID: projectB.String(),
++			wantStatus: http.StatusOK,
++		},
++		{
++			name:       "project_token_own_project",
++			token:      projectTokenA,
++			path:       "/api/v1/projects/" + projectA.String(),
++			method:     http.MethodGet,
++			urlParamID: projectA.String(),
++			wantStatus: http.StatusOK,
++		},
++		{
++			name:       "project_token_other_project",
++			token:      projectTokenA,
++			path:       "/api/v1/projects/" + projectB.String(),
++			method:     http.MethodGet,
++			urlParamID: projectB.String(),
++			wantStatus: http.StatusForbidden,
++		},
++		{
++			name:       "project_token_tasks_own_project_query",
++			token:      projectTokenA,
++			path:       "/api/v1/tasks",
++			method:     http.MethodGet,
++			queryParam: projectA.String(),
++			wantStatus: http.StatusOK,
++		},
++		{
++			name:       "project_token_tasks_other_project_query",
++			token:      projectTokenA,
++			path:       "/api/v1/tasks",
++			method:     http.MethodGet,
++			queryParam: projectB.String(),
++			wantStatus: http.StatusForbidden,
++		},
++		{
++			name:       "project_token_no_project_identifier",
++			token:      projectTokenA,
++			path:       "/api/v1/tasks",
++			method:     http.MethodPost,
++			wantStatus: http.StatusOK,
++		},
++	}
++
++	for _, tt := range tests {
++		t.Run(tt.name, func(t *testing.T) {
++			next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
++				w.WriteHeader(http.StatusOK)
++			})
++			handler := ProjectAuthMiddleware()(next)
++
++			url := tt.path
++			if tt.queryParam != "" {
++				url += "?project_id=" + tt.queryParam
++			}
++			req := httptest.NewRequest(tt.method, url, nil)
++
++			// Build context: inject auth token first, then chi route context
++			ctx := req.Context()
++			if tt.token != nil {
++				ctx = context.WithValue(ctx, authTokenKey, tt.token)
++			}
++			if tt.urlParamID != "" {
++				rctx := chi.NewRouteContext()
++				rctx.URLParams.Add("id", tt.urlParamID)
++				ctx = context.WithValue(ctx, chi.RouteCtxKey, rctx)
++			}
++			req = req.WithContext(ctx)
++
++			rr := httptest.NewRecorder()
++			handler.ServeHTTP(rr, req)
++
++			if rr.Code != tt.wantStatus {
++				t.Errorf("got status %d, want %d", rr.Code, tt.wantStatus)
++			}
++		})
++	}
++}
+diff --git a/backend/internal/service/api_token_service.go b/backend/internal/service/api_token_service.go
+index 5f5b1bd..e6952ea 100644
+--- a/backend/internal/service/api_token_service.go
++++ b/backend/internal/service/api_token_service.go
+@@ -116,9 +116,9 @@ func (s *APITokenService) ListByProject(ctx context.Context, projectID uuid.UUID
+ 	return s.repo.ListByProject(ctx, projectID)
+ }
+ 
+-// Delete hard-deletes a token.
++// Delete deactivates a token (soft-delete), preserving audit history.
+ func (s *APITokenService) Delete(ctx context.Context, id uuid.UUID) error {
+-	return s.repo.Delete(ctx, id)
++	return s.repo.Deactivate(ctx, id)
+ }
+ 
+ // Regenerate deactivates the old token and creates a new one with the same metadata.
+diff --git a/frontend/src/app/features/projects/api-tokens/api-tokens.component.ts b/frontend/src/app/features/projects/api-tokens/api-tokens.component.ts
+index f1e7408..aa9e54b 100644
+--- a/frontend/src/app/features/projects/api-tokens/api-tokens.component.ts
++++ b/frontend/src/app/features/projects/api-tokens/api-tokens.component.ts
+@@ -23,6 +23,7 @@ import { DatePickerModule } from 'primeng/datepicker';
+ import { ApiTokenService } from '../../../core/services/api-token.service';
+ import { ProjectService } from '../../../core/services/project.service';
+ import { ApiToken, ApiTokenWithSecret, CreateApiTokenRequest, TokenScope } from '../../../core/models/api-token';
++import { ProjectWithTaskCount } from '../../../core/models/project.model';
+ 
+ @Component({
+   selector: 'app-api-tokens',
+@@ -98,7 +99,7 @@ import { ApiToken, ApiTokenWithSecret, CreateApiTokenRequest, TokenScope } from
+               </td>
+               <td>{{ token.last_used_at ? formatDate(token.last_used_at) : '—' }}</td>
+               <td class="actions-cell">
+-                <p-button icon="pi pi-refresh" [text]="true" size="small" pTooltip="Regenerate" (onClick)="confirmRegenerate(token)" />
++                <p-button icon="pi pi-refresh" [text]="true" size="small" pTooltip="Regenerate" [disabled]="!token.is_active" (onClick)="confirmRegenerate(token)" />
+                 <p-button icon="pi pi-trash" [text]="true" size="small" severity="danger" pTooltip="Delete" (onClick)="confirmDelete(token)" />
+               </td>
+             </tr>
+@@ -136,6 +137,19 @@ import { ApiToken, ApiTokenWithSecret, CreateApiTokenRequest, TokenScope } from
+             style="width: 100%;"
+           />
+         </div>
++        @if (createForm.controls.scope.value === 'project' && isGlobalView()) {
++          <div class="form-group">
++            <label>Project *</label>
++            <p-select
++              formControlName="project_id"
++              [options]="projects()"
++              optionLabel="name"
++              optionValue="id"
++              placeholder="Select a project"
++              style="width: 100%;"
++            />
++          </div>
++        }
+         <div class="form-group">
+           <label>Expiry (optional)</label>
+           <p-datepicker
+@@ -148,7 +162,7 @@ import { ApiToken, ApiTokenWithSecret, CreateApiTokenRequest, TokenScope } from
+         </div>
+         <div class="dialog-actions">
+           <p-button label="Cancel" severity="secondary" (onClick)="closeCreateForm()" />
+-          <p-button label="Create" type="submit" [disabled]="createForm.invalid" />
++          <p-button label="Create" type="submit" [disabled]="isCreateDisabled()" />
+         </div>
+       </form>
+     </p-dialog>
+@@ -327,6 +341,7 @@ export class ApiTokensComponent implements OnInit {
+   newTokenDialogVisible = false;
+   readonly newTokenPlaintext = signal('');
+   readonly newTokenDialogHeader = signal('New Token Created');
++  readonly projects = signal<ProjectWithTaskCount[]>([]);
+ 
+   readonly scopeOptions = [
+     { label: 'Global', value: 'global' as TokenScope },
+@@ -336,6 +351,7 @@ export class ApiTokensComponent implements OnInit {
+   readonly createForm = this.fb.nonNullable.group({
+     name: ['', Validators.required],
+     scope: ['global' as TokenScope],
++    project_id: [null as string | null],
+     expires_at: [null as Date | null],
+   });
+ 
+@@ -356,6 +372,7 @@ export class ApiTokensComponent implements OnInit {
+     } else {
+       // Global route
+       this.projectId.set(null);
++      this.loadProjects();
+       this.loadTokens();
+     }
+   }
+@@ -376,11 +393,19 @@ export class ApiTokensComponent implements OnInit {
+     });
+   }
+ 
++  private loadProjects(): void {
++    this.projectService
++      .list()
++      .pipe(takeUntilDestroyed(this.destroyRef))
++      .subscribe(projects => this.projects.set(projects));
++  }
++
+   openCreateForm(): void {
+     const pid = this.projectId();
+     this.createForm.reset({
+       name: '',
+       scope: pid ? 'project' : 'global',
++      project_id: null,
+       expires_at: null,
+     });
+     this.createDialogVisible = true;
+@@ -392,12 +417,12 @@ export class ApiTokensComponent implements OnInit {
+ 
+   submitCreate(): void {
+     if (this.createForm.invalid) return;
+-    const { name, scope, expires_at } = this.createForm.getRawValue();
++    const { name, scope, expires_at, project_id } = this.createForm.getRawValue();
+ 
+     const req: CreateApiTokenRequest = {
+       name,
+       scope,
+-      project_id: scope === 'project' ? (this.projectId() ?? undefined) : null,
++      project_id: scope === 'project' ? (this.projectId() ?? project_id ?? undefined) : null,
+       expires_at: expires_at ? (expires_at as Date).toISOString() : null,
+     };
+ 
+@@ -470,12 +495,24 @@ export class ApiTokensComponent implements OnInit {
+     this.newTokenPlaintext.set('');
+   }
+ 
+-  copyToken(): void {
++  async copyToken(): Promise<void> {
+     const plaintext = this.newTokenPlaintext();
+-    if (plaintext) {
+-      navigator.clipboard.writeText(plaintext);
++    if (!plaintext) return;
++    try {
++      await navigator.clipboard.writeText(plaintext);
+       this.messageService.add({ severity: 'success', summary: 'Copied', detail: 'Token copied to clipboard' });
++    } catch {
++      this.messageService.add({ severity: 'warn', summary: 'Copy manually', detail: 'Auto-copy failed — please select and copy the token manually' });
++    }
++  }
++
++  isCreateDisabled(): boolean {
++    if (this.createForm.invalid) return true;
++    const { scope, project_id } = this.createForm.getRawValue();
++    if (scope === 'project' && this.isGlobalView()) {
++      return !project_id;
+     }
++    return false;
+   }
+ 
+   isExpired(token: ApiToken): boolean {

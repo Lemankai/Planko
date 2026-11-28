@@ -1,0 +1,11 @@
+# app.config.yml — Single source of truth for project display name.
+#
+# When this value changes, mirror it manually to:
+#   - frontend/src/environments/environment.ts      (appName field)
+#   - frontend/src/environments/environment.prod.ts (appName field)
+#   - backend/cmd/server/main.go                    (@title swagger annotation)
+#   - PLANKO_AGENT_API.md                           (heading + prose)
+#
+# There is no build-time loader — this YAML is the documented canonical place.
+
+app_name: Planko

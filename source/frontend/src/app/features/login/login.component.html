@@ -1,0 +1,36 @@
+<div class="login-wrapper">
+  <p-card [header]="appName" styleClass="login-card">
+    <form [formGroup]="form" (ngSubmit)="submit()">
+      <div class="field">
+        <label for="email">Email</label>
+        <input
+          pInputText
+          id="email"
+          formControlName="email"
+          type="email"
+          class="w-full"
+        />
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <p-password
+          id="password"
+          formControlName="password"
+          [feedback]="false"
+          [toggleMask]="true"
+          styleClass="w-full"
+        />
+      </div>
+      @if (error()) {
+        <p-message severity="error" [text]="error()!" styleClass="w-full" />
+      }
+      <p-button
+        type="submit"
+        label="Sign In"
+        styleClass="w-full mt-3"
+        [loading]="loading()"
+        [disabled]="form.invalid"
+      />
+    </form>
+  </p-card>
+</div>

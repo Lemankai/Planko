@@ -1,0 +1,3403 @@
+basePath: /api/v1
+definitions:
+  handler.CopyCustomFieldsRequest:
+    properties:
+      source_project_id:
+        type: string
+    type: object
+  handler.CreateCustomFieldRequest:
+    properties:
+      entity_type:
+        enum:
+        - task
+        - milestone
+        type: string
+      field_type:
+        enum:
+        - text
+        - number
+        - date
+        - select
+        - multi_select
+        - checkbox
+        type: string
+      name:
+        type: string
+      options:
+        type: object
+      sort_order:
+        type: integer
+    type: object
+  handler.CreateLabelRequest:
+    properties:
+      color:
+        example: '#e74c3c'
+        type: string
+      name:
+        type: string
+    type: object
+  handler.CreateMilestoneRequest:
+    properties:
+      description:
+        type: string
+      due_date:
+        type: string
+      name:
+        type: string
+    type: object
+  handler.CreateProjectRequest:
+    properties:
+      description:
+        type: string
+      name:
+        example: Planko
+        type: string
+      prefix:
+        example: TB
+        type: string
+    type: object
+  handler.LoginRequest:
+    properties:
+      email:
+        example: admin@example.com
+        type: string
+      password:
+        example: secret
+        type: string
+    type: object
+  handler.LoginResponse:
+    properties:
+      token:
+        type: string
+    type: object
+  handler.RestoreDiffVersionRequest:
+    properties:
+      version_id:
+        type: string
+    type: object
+  handler.SetTaskLabelsRequest:
+    properties:
+      label_ids:
+        items:
+          type: string
+        type: array
+    type: object
+  handler.UpdateCustomFieldRequest:
+    properties:
+      name:
+        type: string
+      options:
+        type: object
+      sort_order:
+        type: integer
+    type: object
+  handler.UpdateLabelRequest:
+    properties:
+      color:
+        type: string
+      name:
+        type: string
+    type: object
+  handler.UpdateMilestoneRequestBody:
+    properties:
+      criteria:
+        type: object
+      description:
+        type: string
+      due_date:
+        type: string
+      name:
+        type: string
+      sort_order:
+        type: integer
+      status:
+        enum:
+        - planned
+        - in_progress
+        - done
+        - blocked
+        - cancelled
+        type: string
+    type: object
+  handler.UpdateProjectRequest:
+    properties:
+      cr_round_limit:
+        example: 5
+        type: integer
+      description:
+        type: string
+      name:
+        type: string
+      status:
+        enum:
+        - active
+        - archived
+        example: archived
+        type: string
+    type: object
+  handler.UpdateTaskRequest:
+    properties:
+      description:
+        type: string
+      milestone_id:
+        type: string
+      parent_id:
+        type: string
+      priority:
+        enum:
+        - urgent
+        - high
+        - medium
+        - low
+        - none
+        type: string
+      sort_order:
+        type: integer
+      status:
+        enum:
+        - backlog
+        - todo
+        - in_progress
+        - in_review
+        - changes_requested
+        - approved
+        - done
+        - cancelled
+        type: string
+      title:
+        type: string
+    type: object
+  handler.addDependencyRequest:
+    properties:
+      depends_on_id:
+        type: string
+    type: object
+  handler.addTimeEntryRequest:
+    properties:
+      duration_minutes:
+        type: integer
+      note:
+        type: string
+    type: object
+  handler.agentCRDecisionRequest:
+    properties:
+      cr_notes:
+        type: string
+      decision:
+        type: string
+    type: object
+  handler.agentChangeStatusRequest:
+    properties:
+      status:
+        type: string
+    type: object
+  handler.agentMergeCompleteRequest:
+    properties:
+      merge_issues:
+        type: string
+      outcome:
+        type: string
+    type: object
+  handler.agentSubmitForReviewRequest:
+    properties:
+      diff_content:
+        description: 'Deprecated: ignored since v2.1. Diff is sourced from local git
+          via reviewed_commit hash.'
+        type: string
+      reviewed_commit:
+        type: string
+    type: object
+  handler.bulkCreateRequest:
+    properties:
+      tasks:
+        items:
+          $ref: '#/definitions/service.CreateTaskRequest'
+        type: array
+    type: object
+  handler.bulkResponse:
+    properties:
+      results:
+        items:
+          $ref: '#/definitions/handler.bulkResultItem'
+        type: array
+    type: object
+  handler.bulkResultItem:
+    properties:
+      error:
+        $ref: '#/definitions/handler.errorDetail'
+      id:
+        type: string
+      status:
+        type: string
+      task: {}
+    type: object
+  handler.bulkUpdateItemRaw:
+    properties:
+      description:
+        type: string
+      id:
+        type: string
+      milestone_id:
+        type: string
+      parent_id:
+        type: string
+      priority:
+        type: string
+      sort_order:
+        type: integer
+      status:
+        type: string
+      title:
+        type: string
+    type: object
+  handler.bulkUpdateRequest:
+    properties:
+      tasks:
+        items:
+          $ref: '#/definitions/handler.bulkUpdateItemRaw'
+        type: array
+    type: object
+  handler.createAPITokenRequest:
+    properties:
+      expires_at:
+        type: string
+      name:
+        type: string
+      project_id:
+        type: string
+      scope:
+        type: string
+    type: object
+  handler.createAPITokenResponse:
+    properties:
+      created_at:
+        type: string
+      created_by:
+        type: string
+      expires_at:
+        type: string
+      id:
+        type: string
+      is_active:
+        type: boolean
+      last_used_at:
+        type: string
+      name:
+        type: string
+      project_id:
+        type: string
+      scope:
+        type: string
+      token:
+        description: one-time plaintext
+        type: string
+      token_prefix:
+        type: string
+    type: object
+  handler.errorDetail:
+    properties:
+      code:
+        type: string
+      message:
+        type: string
+    type: object
+  handler.errorResponse:
+    properties:
+      error:
+        $ref: '#/definitions/handler.errorDetail'
+    type: object
+  handler.nextTaskResponse:
+    properties:
+      task:
+        $ref: '#/definitions/service.TaskDetail'
+    type: object
+  handler.updateTimeEntryRequest:
+    properties:
+      duration_minutes:
+        type: integer
+      note:
+        type: string
+    type: object
+  models.APIToken:
+    properties:
+      created_at:
+        type: string
+      created_by:
+        type: string
+      expires_at:
+        type: string
+      id:
+        type: string
+      is_active:
+        type: boolean
+      last_used_at:
+        type: string
+      name:
+        type: string
+      project_id:
+        type: string
+      scope:
+        type: string
+      token_prefix:
+        type: string
+    type: object
+  models.CustomFieldDefinition:
+    properties:
+      created_at:
+        type: string
+      entity_type:
+        type: string
+      field_type:
+        type: string
+      id:
+        type: string
+      name:
+        type: string
+      options:
+        items:
+          type: integer
+        type: array
+      project_id:
+        type: string
+      sort_order:
+        type: integer
+      updated_at:
+        type: string
+    type: object
+  models.CustomFieldValue:
+    properties:
+      created_at:
+        type: string
+      diff_meta:
+        allOf:
+        - $ref: '#/definitions/models.DiffMeta'
+        description: DiffMeta is populated for diff-type fields only; nil for all
+          other types.
+      field_id:
+        type: string
+      field_name:
+        type: string
+      field_type:
+        type: string
+      id:
+        type: string
+      task_id:
+        type: string
+      updated_at:
+        type: string
+      value:
+        type: string
+    type: object
+  models.DependencyDetail:
+    properties:
+      id:
+        type: string
+      status:
+        type: string
+      task_number:
+        type: integer
+      title:
+        type: string
+    type: object
+  models.DiffMeta:
+    properties:
+      additions:
+        type: integer
+      current_version:
+        type: integer
+      deletions:
+        type: integer
+      files_changed:
+        type: integer
+      version_count:
+        type: integer
+    type: object
+  models.DiffVersion:
+    properties:
+      content:
+        description: omitted in list responses
+        type: string
+      created_at:
+        type: string
+      created_by:
+        type: string
+      custom_field_value_id:
+        type: string
+      id:
+        type: string
+      version_number:
+        type: integer
+    type: object
+  models.Label:
+    properties:
+      color:
+        type: string
+      created_at:
+        type: string
+      id:
+        type: string
+      name:
+        type: string
+      project_id:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  models.Milestone:
+    properties:
+      created_at:
+        type: string
+      criteria:
+        items:
+          type: integer
+        type: array
+      description:
+        type: string
+      due_date:
+        type: string
+      id:
+        type: string
+      name:
+        type: string
+      project_id:
+        type: string
+      sort_order:
+        type: integer
+      status:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  models.MilestoneCFValue:
+    properties:
+      created_at:
+        type: string
+      field_id:
+        type: string
+      field_name:
+        type: string
+      field_type:
+        type: string
+      id:
+        type: string
+      milestone_id:
+        type: string
+      updated_at:
+        type: string
+      value:
+        type: string
+    type: object
+  models.MilestoneDetail:
+    properties:
+      completed_task_count:
+        type: integer
+      created_at:
+        type: string
+      criteria:
+        items:
+          type: integer
+        type: array
+      custom_fields:
+        items:
+          $ref: '#/definitions/models.MilestoneCFValue'
+        type: array
+      description:
+        type: string
+      due_date:
+        type: string
+      id:
+        type: string
+      name:
+        type: string
+      project_id:
+        type: string
+      sort_order:
+        type: integer
+      status:
+        type: string
+      task_count:
+        type: integer
+      updated_at:
+        type: string
+    type: object
+  models.Project:
+    properties:
+      cr_round_limit:
+        type: integer
+      created_at:
+        type: string
+      description:
+        type: string
+      id:
+        type: string
+      name:
+        type: string
+      prefix:
+        type: string
+      slug:
+        type: string
+      status:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  models.Task:
+    properties:
+      cr_round:
+        type: integer
+      created_at:
+        type: string
+      description:
+        type: string
+      id:
+        type: string
+      milestone_id:
+        type: string
+      parent_id:
+        type: string
+      priority:
+        type: string
+      project_id:
+        type: string
+      sort_order:
+        type: integer
+      status:
+        type: string
+      task_number:
+        type: integer
+      title:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  models.TaskHistory:
+    properties:
+      changed_by:
+        type: string
+      created_at:
+        type: string
+      field_name:
+        type: string
+      id:
+        type: string
+      new_value:
+        type: string
+      old_value:
+        type: string
+      task_id:
+        type: string
+    type: object
+  models.TaskTimeEntry:
+    properties:
+      created_at:
+        type: string
+      created_by:
+        type: string
+      duration_minutes:
+        type: integer
+      ended_at:
+        type: string
+      id:
+        type: string
+      note:
+        type: string
+      source:
+        $ref: '#/definitions/models.TimeEntrySource'
+      started_at:
+        type: string
+      task_id:
+        type: string
+      token_id:
+        type: string
+      token_name:
+        description: TokenName is populated via LEFT JOIN on api_tokens. Never written
+          directly.
+        type: string
+    type: object
+  models.TaskTimeSummary:
+    properties:
+      entries:
+        items:
+          $ref: '#/definitions/models.TaskTimeEntry'
+        type: array
+      total_minutes:
+        type: integer
+    type: object
+  models.TimeEntrySource:
+    enum:
+    - manual
+    - auto_dev
+    - auto_cr
+    - auto_merge
+    type: string
+    x-enum-varnames:
+    - TimeEntrySourceManual
+    - TimeEntrySourceAutoDev
+    - TimeEntrySourceAutoCR
+    - TimeEntrySourceAutoMerge
+  ports.BreadcrumbItem:
+    properties:
+      id:
+        type: string
+      task_number:
+        type: integer
+      title:
+        type: string
+    type: object
+  service.AgentContext:
+    properties:
+      cr_notes:
+        type: string
+      cr_round:
+        type: integer
+      merge_issues:
+        type: string
+      project_cr_round_limit:
+        type: integer
+      reviewed_commit:
+        type: string
+    type: object
+  service.CreateTaskRequest:
+    properties:
+      description:
+        type: string
+      milestone_id:
+        type: string
+      parent_id:
+        type: string
+      priority:
+        type: string
+      project_id:
+        type: string
+      status:
+        type: string
+      title:
+        type: string
+    type: object
+  service.SetValueItem:
+    properties:
+      field_id:
+        type: string
+      value:
+        type: string
+    type: object
+  service.StatusChangeResult:
+    properties:
+      changed_at:
+        type: string
+      previous_status:
+        type: string
+      status:
+        type: string
+      task_id:
+        type: string
+      task_number:
+        type: integer
+    type: object
+  service.StatusSnapshot:
+    properties:
+      cr_round:
+        type: integer
+      status:
+        type: string
+      task_id:
+        type: string
+      task_number:
+        type: integer
+      updated_at:
+        type: string
+    type: object
+  service.TaskDetail:
+    properties:
+      breadcrumbs:
+        items:
+          $ref: '#/definitions/ports.BreadcrumbItem'
+        type: array
+      children:
+        items:
+          $ref: '#/definitions/models.Task'
+        type: array
+      children_count:
+        type: integer
+      cr_round:
+        type: integer
+      created_at:
+        type: string
+      custom_fields:
+        items:
+          $ref: '#/definitions/models.CustomFieldValue'
+        type: array
+      dependencies:
+        items:
+          $ref: '#/definitions/models.DependencyDetail'
+        type: array
+      dependents:
+        items:
+          $ref: '#/definitions/models.DependencyDetail'
+        type: array
+      description:
+        type: string
+      history:
+        items:
+          $ref: '#/definitions/models.TaskHistory'
+        type: array
+      id:
+        type: string
+      labels:
+        items:
+          $ref: '#/definitions/models.Label'
+        type: array
+      milestone_id:
+        type: string
+      parent_id:
+        type: string
+      priority:
+        type: string
+      project_id:
+        type: string
+      sort_order:
+        type: integer
+      status:
+        type: string
+      task_number:
+        type: integer
+      time_summary:
+        $ref: '#/definitions/models.TaskTimeSummary'
+      title:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  service.TaskWithAgentContext:
+    properties:
+      agent_context:
+        $ref: '#/definitions/service.AgentContext'
+      breadcrumbs:
+        items:
+          $ref: '#/definitions/ports.BreadcrumbItem'
+        type: array
+      children:
+        items:
+          $ref: '#/definitions/models.Task'
+        type: array
+      children_count:
+        type: integer
+      cr_round:
+        type: integer
+      created_at:
+        type: string
+      custom_fields:
+        items:
+          $ref: '#/definitions/models.CustomFieldValue'
+        type: array
+      dependencies:
+        items:
+          $ref: '#/definitions/models.DependencyDetail'
+        type: array
+      dependents:
+        items:
+          $ref: '#/definitions/models.DependencyDetail'
+        type: array
+      description:
+        type: string
+      history:
+        items:
+          $ref: '#/definitions/models.TaskHistory'
+        type: array
+      id:
+        type: string
+      labels:
+        items:
+          $ref: '#/definitions/models.Label'
+        type: array
+      milestone_id:
+        type: string
+      parent_id:
+        type: string
+      priority:
+        type: string
+      project_id:
+        type: string
+      sort_order:
+        type: integer
+      status:
+        type: string
+      task_number:
+        type: integer
+      time_summary:
+        $ref: '#/definitions/models.TaskTimeSummary'
+      title:
+        type: string
+      updated_at:
+        type: string
+    type: object
+host: localhost:8081
+info:
+  contact:
+    email: support@planko.local
+    name: Planko
+  description: REST API for Planko — a minimalist, self-hosted, AI-first task management
+    system. Primary client is an AI agent (X-API-Key); secondary client is a web UI
+    (JWT Bearer).
+  license:
+    name: MIT
+  termsOfService: http://swagger.io/terms/
+  title: Planko API
+  version: "1.0"
+paths:
+  /agent/next-task:
+    get:
+      description: '[AGENT ATOMIC] Returns the next recommended task for the given
+        role: dev (todo|changes_requested, unblocked, by priority), cr (in_review,
+        oldest first), merge (approved, oldest first). Returns {task: null} when queue
+        is empty — never 404.'
+      parameters:
+      - description: Project UUID
+        in: query
+        name: project_id
+        required: true
+        type: string
+      - description: Agent role
+        enum:
+        - dev
+        - cr
+        - merge
+        in: query
+        name: role
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.nextTaskResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: '[AGENT ATOMIC] Get next task for role'
+      tags:
+      - Agent
+  /agent/tasks/{id}:
+    get:
+      description: '[AGENT ATOMIC] Returns full TaskDetail enriched with agent_context:
+        cr_round, project_cr_round_limit, cr_notes, merge_issues, reviewed_commit.
+        context query param is optional.'
+      parameters:
+      - description: Task UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Optional agent context role
+        enum:
+        - dev
+        - cr
+        - merge
+        in: query
+        name: context
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.TaskWithAgentContext'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: '[AGENT ATOMIC] Get task with agent context'
+      tags:
+      - Agent
+  /agent/tasks/{id}/cr-decision:
+    post:
+      consumes:
+      - application/json
+      description: '[AGENT ATOMIC] Applies a CR decision (approved or changes_requested).
+        For changes_requested: requires CR Notes CF definition, upserts cr_notes,
+        increments cr_round, and enforces the project''s CR round limit. For approved:
+        optionally upserts cr_notes.'
+      parameters:
+      - description: Task UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: CR decision payload
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handler.agentCRDecisionRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.TaskDetail'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: '[AGENT ATOMIC] Apply code review decision'
+      tags:
+      - Agent
+  /agent/tasks/{id}/merge-complete:
+    post:
+      consumes:
+      - application/json
+      description: '[AGENT ATOMIC] Handles 5 merge outcomes: done (status→done), blocked_conflicts/blocked_tests
+        (status→changes_requested, cr_round++, merge_issues CF required), blocked_tamper
+        (status→in_review, merge_issues CF required), blocked_push (no status change,
+        merge_issues CF required).'
+      parameters:
+      - description: Task UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Merge completion payload
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handler.agentMergeCompleteRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.TaskDetail'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: '[AGENT ATOMIC] Record merge completion'
+      tags:
+      - Agent
+  /agent/tasks/{id}/status:
+    get:
+      description: '[AGENT ATOMIC] Returns a lightweight status snapshot: task_id,
+        task_number, status, cr_round, updated_at. No children, history, or custom
+        fields loaded.'
+      parameters:
+      - description: Task UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.StatusSnapshot'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: '[AGENT ATOMIC] Get task status snapshot'
+      tags:
+      - Agent
+    post:
+      consumes:
+      - application/json
+      description: '[AGENT ATOMIC] Atomically changes a task''s status and records
+        history. Idempotent: same-status calls return current state with no DB write.
+        Entering in_review auto-increments cr_round.'
+      parameters:
+      - description: Task UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Status payload
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handler.agentChangeStatusRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.StatusChangeResult'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: '[AGENT ATOMIC] Change task status'
+      tags:
+      - Agent
+  /agent/tasks/{id}/submit-for-review:
+    post:
+      consumes:
+      - application/json
+      description: '[AGENT ATOMIC] Upserts the reviewed_commit custom field, then
+        flips task status to in_review in a single transaction. Requires Reviewed
+        Commit custom field definition on the project. `diff_content` in request body
+        is accepted for backward compatibility and ignored.'
+      parameters:
+      - description: Task UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Submission payload
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handler.agentSubmitForReviewRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.TaskDetail'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: '[AGENT ATOMIC] Submit task for code review'
+      tags:
+      - Agent
+  /api-tokens:
+    get:
+      description: Returns all API tokens (global list). JWT-only endpoint.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - BearerAuth: []
+      summary: List all API tokens
+      tags:
+      - APITokens
+    post:
+      consumes:
+      - application/json
+      description: Creates a new DB-backed API token. Returns the plaintext exactly
+        once. JWT-only endpoint.
+      parameters:
+      - description: Token payload
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handler.createAPITokenRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/handler.createAPITokenResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - BearerAuth: []
+      summary: Create API token
+      tags:
+      - APITokens
+  /api-tokens/{id}:
+    delete:
+      description: Deactivates (soft-delete) an API token. JWT-only endpoint.
+      parameters:
+      - description: Token UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - BearerAuth: []
+      summary: Delete API token
+      tags:
+      - APITokens
+    get:
+      description: Returns a single API token by UUID. JWT-only endpoint.
+      parameters:
+      - description: Token UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.APIToken'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get API token
+      tags:
+      - APITokens
+  /api-tokens/{id}/regenerate:
+    post:
+      description: Deactivates the old token and issues a new one with identical metadata.
+        Returns the new plaintext once. JWT-only endpoint.
+      parameters:
+      - description: Token UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.createAPITokenResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - BearerAuth: []
+      summary: Regenerate API token
+      tags:
+      - APITokens
+  /auth/login:
+    post:
+      consumes:
+      - application/json
+      description: 'Validates email+password against .env credentials; returns JWT
+        for use in `Authorization: Bearer <token>`.'
+      parameters:
+      - description: Credentials
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handler.LoginRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.LoginResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      summary: Log in
+      tags:
+      - Auth
+  /custom-fields/{id}:
+    delete:
+      description: Soft-deletes a custom field definition. Existing values are preserved
+        but hidden.
+      parameters:
+      - description: Custom field UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Delete custom field definition
+      tags:
+      - CustomFields
+    get:
+      description: Returns a custom field definition by UUID.
+      parameters:
+      - description: Custom field UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.CustomFieldDefinition'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Get custom field definition
+      tags:
+      - CustomFields
+    patch:
+      consumes:
+      - application/json
+      description: Updates custom field name, sort order, or select options. field_type
+        cannot be changed.
+      parameters:
+      - description: Custom field UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Fields to update
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handler.UpdateCustomFieldRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.CustomFieldDefinition'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Update custom field definition
+      tags:
+      - CustomFields
+  /health:
+    get:
+      description: Returns 200 with {"status":"ok"} when the service is alive.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Health check
+      tags:
+      - Health
+  /labels/{id}:
+    delete:
+      description: Deletes a label. Returns 422 if project is archived.
+      parameters:
+      - description: Label UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Delete label
+      tags:
+      - Labels
+    get:
+      description: Returns a label by UUID.
+      parameters:
+      - description: Label UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.Label'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Get label
+      tags:
+      - Labels
+    patch:
+      consumes:
+      - application/json
+      description: Updates label name and/or color. Returns 422 if project is archived.
+      parameters:
+      - description: Label UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Fields to update
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handler.UpdateLabelRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.Label'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Update label
+      tags:
+      - Labels
+  /milestones/{id}:
+    delete:
+      description: Permanently deletes a milestone. Returns 422 if project is archived.
+      parameters:
+      - description: Milestone UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Delete milestone
+      tags:
+      - Milestones
+    get:
+      description: Returns milestone detail including progress, criteria, and custom
+        field values.
+      parameters:
+      - description: Milestone UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.MilestoneDetail'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Get milestone
+      tags:
+      - Milestones
+    patch:
+      consumes:
+      - application/json
+      description: 'Updates milestone fields. Status values: planned|in_progress|done|blocked|cancelled.
+        Send null due_date to clear it.'
+      parameters:
+      - description: Milestone UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Fields to update
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handler.UpdateMilestoneRequestBody'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.Milestone'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Update milestone
+      tags:
+      - Milestones
+  /milestones/{id}/custom-fields:
+    put:
+      consumes:
+      - application/json
+      description: Replaces all custom field values for a milestone (set semantics).
+        Validates values against field definitions.
+      parameters:
+      - description: Milestone UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Array of {field_id, value} items
+        in: body
+        name: body
+        required: true
+        schema:
+          items:
+            $ref: '#/definitions/service.SetValueItem'
+          type: array
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Set milestone custom field values
+      tags:
+      - Milestones
+  /projects:
+    get:
+      description: Returns all projects. Optional status filter (active|archived).
+      parameters:
+      - description: Filter by status
+        enum:
+        - active
+        - archived
+        in: query
+        name: status
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: List projects
+      tags:
+      - Projects
+    post:
+      consumes:
+      - application/json
+      description: Creates a new project. Project name must be >=4 chars; prefix must
+        be unique.
+      parameters:
+      - description: Project payload
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handler.CreateProjectRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/models.Project'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Create project
+      tags:
+      - Projects
+  /projects/{id}:
+    delete:
+      description: Soft-deletes (archives) a project. Accepts UUID or slug. Archived
+        projects cannot be modified.
+      parameters:
+      - description: Project UUID or slug
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Archive project
+      tags:
+      - Projects
+    get:
+      description: Returns a project by UUID or slug.
+      parameters:
+      - description: Project UUID or slug
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.Project'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Get project
+      tags:
+      - Projects
+    patch:
+      consumes:
+      - application/json
+      description: Updates project name, description, or status (active|archived).
+        Accepts UUID or slug.
+      parameters:
+      - description: Project UUID or slug
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Fields to update
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handler.UpdateProjectRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.Project'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Update project
+      tags:
+      - Projects
+  /projects/{id}/api-tokens:
+    get:
+      description: Returns all API tokens scoped to the given project. JWT-only endpoint.
+      parameters:
+      - description: Project UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - BearerAuth: []
+      summary: List API tokens for project
+      tags:
+      - APITokens
+  /projects/{id}/custom-fields:
+    get:
+      description: Returns custom field definitions for a project. Optionally filter
+        by entity_type (task|milestone). Defaults to all types.
+      parameters:
+      - description: Project UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Filter by entity type
+        enum:
+        - task
+        - milestone
+        in: query
+        name: entity_type
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.CustomFieldDefinition'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: List custom field definitions for project
+      tags:
+      - CustomFields
+    post:
+      consumes:
+      - application/json
+      description: 'Creates a new custom field definition for a project. field_type:
+        text|number|date|select|multi_select|checkbox. entity_type: task|milestone.'
+      parameters:
+      - description: Project UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Custom field payload
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handler.CreateCustomFieldRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/models.CustomFieldDefinition'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Create custom field definition
+      tags:
+      - CustomFields
+  /projects/{id}/custom-fields/copy-from:
+    post:
+      consumes:
+      - application/json
+      description: Copies all custom field definitions from the source project to
+        the target project.
+      parameters:
+      - description: Target project UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Source project ID
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handler.CopyCustomFieldsRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            items:
+              $ref: '#/definitions/models.CustomFieldDefinition'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Copy custom field definitions from another project
+      tags:
+      - CustomFields
+  /projects/{id}/labels:
+    get:
+      description: Returns all labels for a project.
+      parameters:
+      - description: Project UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: List labels for project
+      tags:
+      - Labels
+    post:
+      consumes:
+      - application/json
+      description: Creates a new label for a project. Returns 422 if project is archived.
+      parameters:
+      - description: Project UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Label payload
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handler.CreateLabelRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/models.Label'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Create label
+      tags:
+      - Labels
+  /projects/{id}/milestones:
+    get:
+      description: Returns all milestones for a project including progress counters.
+      parameters:
+      - description: Project UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: List milestones for project
+      tags:
+      - Milestones
+    post:
+      consumes:
+      - application/json
+      description: Creates a new milestone for a project. Returns 422 if project is
+        archived.
+      parameters:
+      - description: Project UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Milestone payload
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handler.CreateMilestoneRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/models.Milestone'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Create milestone
+      tags:
+      - Milestones
+  /projects/{projectId}/tasks/{taskNumber}:
+    get:
+      description: Returns a task by its human-friendly sequential number within a
+        project. projectId can be UUID or slug.
+      parameters:
+      - description: Project UUID or slug
+        in: path
+        name: projectId
+        required: true
+        type: string
+      - description: Sequential task number (e.g. 42)
+        in: path
+        name: taskNumber
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.TaskDetail'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Get task by project and sequential number
+      tags:
+      - Tasks
+  /tasks:
+    get:
+      description: Returns tasks for a project with optional filters. Includes labels,
+        children_count, is_blocked.
+      parameters:
+      - description: Project UUID
+        in: query
+        name: project_id
+        required: true
+        type: string
+      - description: Filter by status
+        enum:
+        - backlog
+        - todo
+        - in_progress
+        - in_review
+        - changes_requested
+        - approved
+        - done
+        - cancelled
+        in: query
+        name: status
+        type: string
+      - description: Filter by priority
+        enum:
+        - urgent
+        - high
+        - medium
+        - low
+        - none
+        in: query
+        name: priority
+        type: string
+      - description: Filter by milestone UUID
+        in: query
+        name: milestone_id
+        type: string
+      - description: Filter by parent task UUID
+        in: query
+        name: parent_id
+        type: string
+      - description: Comma-separated label UUIDs
+        in: query
+        name: label_ids
+        type: string
+      - description: Full-text search over title and description
+        in: query
+        name: search
+        type: string
+      - description: Sort order
+        enum:
+        - priority
+        - created_at
+        - updated_at
+        in: query
+        name: sort
+        type: string
+      - description: Page size (default 50, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: Offset (default 0)
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: List tasks
+      tags:
+      - Tasks
+    post:
+      consumes:
+      - application/json
+      description: Creates a new task. title and project_id are required. Returns
+        422 if project is archived.
+      parameters:
+      - description: Task payload
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/service.CreateTaskRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/models.Task'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Create task
+      tags:
+      - Tasks
+  /tasks/{id}:
+    delete:
+      description: Permanently deletes a task. Returns 422 if project is archived.
+      parameters:
+      - description: Task UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Delete task
+      tags:
+      - Tasks
+    get:
+      description: Returns task detail including labels, children, history, dependencies,
+        and custom fields.
+      parameters:
+      - description: Task UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.TaskDetail'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Get task
+      tags:
+      - Tasks
+    patch:
+      consumes:
+      - application/json
+      description: Updates task fields. All fields are optional. Send null milestone_id
+        or parent_id to clear. Returns 422 if project is archived.
+      parameters:
+      - description: Task UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Fields to update
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handler.UpdateTaskRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.Task'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Update task
+      tags:
+      - Tasks
+  /tasks/{id}/custom-fields:
+    put:
+      consumes:
+      - application/json
+      description: Replaces all custom field values for a task (set semantics). Validates
+        values against field definitions.
+      parameters:
+      - description: Task UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Array of {field_id, value} items
+        in: body
+        name: body
+        required: true
+        schema:
+          items:
+            $ref: '#/definitions/service.SetValueItem'
+          type: array
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Set task custom field values
+      tags:
+      - CustomFields
+  /tasks/{id}/custom-fields/{fieldId}/diff-versions:
+    get:
+      description: Returns version metadata (without content) for a diff-type custom
+        field value. Ordered by version_number ASC.
+      parameters:
+      - description: Task UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Custom field UUID
+        in: path
+        name: fieldId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.DiffVersion'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: List diff versions for a custom field
+      tags:
+      - CustomFields
+  /tasks/{id}/custom-fields/{fieldId}/diff-versions/{versionId}:
+    get:
+      description: Returns full diff content for a specific version of a diff-type
+        custom field.
+      parameters:
+      - description: Task UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Custom field UUID
+        in: path
+        name: fieldId
+        required: true
+        type: string
+      - description: Diff version UUID
+        in: path
+        name: versionId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.DiffVersion'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Get a specific diff version with content
+      tags:
+      - CustomFields
+  /tasks/{id}/custom-fields/{fieldId}/diff-versions/restore:
+    post:
+      consumes:
+      - application/json
+      description: Creates a new diff version by copying content from an existing
+        version. Returns the newly created version.
+      parameters:
+      - description: Task UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Custom field UUID
+        in: path
+        name: fieldId
+        required: true
+        type: string
+      - description: Version to restore
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handler.RestoreDiffVersionRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/models.DiffVersion'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Restore a prior diff version
+      tags:
+      - CustomFields
+  /tasks/{id}/dependencies:
+    post:
+      consumes:
+      - application/json
+      description: 'Adds a "depends on" relationship: the task at {id} depends on
+        depends_on_id. Returns 409 if already exists, 422 for SELF_DEPENDENCY, CIRCULAR_DEPENDENCY,
+        or PROJECT_ARCHIVED.'
+      parameters:
+      - description: Task UUID (the dependent task)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: ID of the task this task depends on
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handler.addDependencyRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "422":
+          description: 'Codes: VALIDATION_ERROR, SELF_DEPENDENCY, CIRCULAR_DEPENDENCY,
+            PROJECT_ARCHIVED'
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Add task dependency
+      tags:
+      - TaskDependencies
+  /tasks/{id}/dependencies/{dependsOnID}:
+    delete:
+      description: Removes the "depends on" relationship between the task and depends_on_id.
+      parameters:
+      - description: Task UUID (the dependent task)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: UUID of the task to remove from dependencies
+        in: path
+        name: dependsOnID
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Remove task dependency
+      tags:
+      - TaskDependencies
+  /tasks/{id}/history:
+    get:
+      description: Returns the change history for a task in reverse chronological
+        order. Each entry shows field, old/new values, and who changed it (user|api).
+      parameters:
+      - description: Task UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Get task change history
+      tags:
+      - Tasks
+  /tasks/{id}/labels:
+    put:
+      consumes:
+      - application/json
+      description: Replaces all labels on a task with the provided list (set semantics).
+        Send empty array to remove all labels.
+      parameters:
+      - description: Task UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Label IDs to assign
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handler.SetTaskLabelsRequest'
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Set task labels
+      tags:
+      - Labels
+  /tasks/{id}/time-entries:
+    get:
+      description: Returns aggregated time summary with total_minutes and per-entry
+        list for a task.
+      parameters:
+      - description: Task UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.TaskTimeSummary'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Get task time summary
+      tags:
+      - Time
+    post:
+      consumes:
+      - application/json
+      description: Adds a manual time entry for a task. source will always be 'manual'.
+        Use PATCH to edit, DELETE to remove.
+      parameters:
+      - description: Task UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Time entry payload
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handler.addTimeEntryRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/models.TaskTimeEntry'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Add manual time entry
+      tags:
+      - Time
+  /tasks/bulk:
+    patch:
+      consumes:
+      - application/json
+      description: Updates up to 100 tasks in one request. Returns 207 Multi-Status
+        if any task fails. Each item must include id. All other fields are optional.
+      parameters:
+      - description: Bulk update payload (max 100 tasks)
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handler.bulkUpdateRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: All tasks succeeded
+          schema:
+            $ref: '#/definitions/handler.bulkResponse'
+        "207":
+          description: Partial success — inspect per-item status/error
+          schema:
+            $ref: '#/definitions/handler.bulkResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Bulk update tasks
+      tags:
+      - BulkTasks
+    post:
+      consumes:
+      - application/json
+      description: Creates up to 100 tasks in one request. Returns 207 Multi-Status
+        if any task fails. Inspect each result's status and error fields.
+      parameters:
+      - description: Bulk create payload (max 100 tasks)
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handler.bulkCreateRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: All tasks succeeded
+          schema:
+            $ref: '#/definitions/handler.bulkResponse'
+        "207":
+          description: Partial success — inspect per-item status/error
+          schema:
+            $ref: '#/definitions/handler.bulkResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Bulk create tasks
+      tags:
+      - BulkTasks
+  /time-entries/{id}:
+    delete:
+      description: Deletes a manual time entry. Returns 422 for auto_* entries which
+        are immutable.
+      parameters:
+      - description: Time entry UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "422":
+          description: Returned for auto_* entries
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Delete manual time entry
+      tags:
+      - Time
+    patch:
+      consumes:
+      - application/json
+      description: Updates duration_minutes and/or note for a manual time entry. Returns
+        422 for auto_* entries.
+      parameters:
+      - description: Time entry UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Fields to update
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handler.updateTimeEntryRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.TaskTimeEntry'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "422":
+          description: Returned for auto_* entries
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Update manual time entry
+      tags:
+      - Time
+schemes:
+- http
+- https
+securityDefinitions:
+  ApiKeyAuth:
+    description: DB-backed API token (created via UI) — used by AI agents. Sets changed_by=api
+      in task history.
+    in: header
+    name: X-API-Key
+    type: apiKey
+  BearerAuth:
+    description: '''Bearer {jwt}'' — issued by POST /auth/login. Sets changed_by=user
+      in task history.'
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"

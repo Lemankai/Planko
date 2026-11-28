@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+
+# Source .env for port variables
+. ./.env 2>/dev/null || true
+FRONTEND_PORT="${FRONTEND_PORT:-3000}"
+BACKEND_PORT="${BACKEND_PORT:-8081}"
+
+usage() {
+  echo "Usage: ./taskboard {start|stop|restart|status} [options]"
+  echo ""
+  echo "Commands:"
+  echo "  start [--dev] [--be] [--fe]   Start services (all by default)"
+  echo "  stop                           Stop all services"
+  echo "  restart [--be] [--fe]         Restart services (all by default)"
+  echo "  status                        Show running containers"
+}
+
+cmd="${1:-}"
+shift || true
+
+case "$cmd" in
+  start)
+    dev_mode=false
+    services=()
+    for arg in "$@"; do
+      case "$arg" in
+        --dev) dev_mode=true ;;
+        --be) services+=(backend) ;;
+        --fe) services+=(frontend) ;;
+        *) echo "Unknown flag: $arg"; exit 1 ;;
+      esac
+    done
+
+    if [ "$dev_mode" = true ]; then
+      docker compose up -d --build postgres backend
+      echo ""
+      echo "TaskBoard DEV mode starting..."
+      echo "  Backend:  http://localhost:${BACKEND_PORT}/api/v1/health"
+      echo "  Frontend: starting ng serve on http://localhost:${FRONTEND_PORT} with hot reload..."
+      echo ""
+      cd frontend && npx ng serve --port "$FRONTEND_PORT" --open
+    elif [ ${#services[@]} -gt 0 ]; then
+      docker compose up -d --build --no-deps "${services[@]}"
+      echo ""
+      echo "TaskBoard services restarted: ${services[*]}"
+      echo "  Frontend: http://localhost:${FRONTEND_PORT}"
+      echo "  Backend:  http://localhost:${BACKEND_PORT}/api/v1/health"
+    else
+      docker compose down 2>/dev/null || true
+      docker compose up -d --build
+      echo ""
+      echo "TaskBoard is starting..."
+      echo "  Frontend: http://localhost:${FRONTEND_PORT}"
+      echo "  Backend:  http://localhost:${BACKEND_PORT}/api/v1/health"
+    fi
+    ;;
+
+  stop)
+    docker compose down
+    ;;
+
+  restart)
+    services=()
+    for arg in "$@"; do
+      case "$arg" in
+        --be) services+=(backend) ;;
+        --fe) services+=(frontend) ;;
+        *) echo "Unknown flag: $arg"; exit 1 ;;
+      esac
+    done
+
+    if [ ${#services[@]} -gt 0 ]; then
+      docker compose restart "${services[@]}"
+    else
+      docker compose down
+      docker compose up -d --build
+    fi
+    ;;
+
+  status)
+    docker compose ps
+    ;;
+
+  *)
+    usage
+    exit 1
+    ;;
+esac

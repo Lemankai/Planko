@@ -1,0 +1,151 @@
+@import 'primeicons/primeicons.css';
+
+@layer primeng, app-styles;
+
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 300; font-display: swap; src: url('assets/fonts/inter-300.ttf') format('truetype'); }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 400; font-display: swap; src: url('assets/fonts/inter-400.ttf') format('truetype'); }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 500; font-display: swap; src: url('assets/fonts/inter-500.ttf') format('truetype'); }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 600; font-display: swap; src: url('assets/fonts/inter-600.ttf') format('truetype'); }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 700; font-display: swap; src: url('assets/fonts/inter-700.ttf') format('truetype'); }
+
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+@layer app-styles {
+  // diff2html theme integration — overrides defaults to match PrimeNG surface tokens.
+  // Loaded globally because diff HTML is set via [innerHTML] (escapes Angular component
+  // style scoping but global selectors apply).
+  .d2h-wrapper {
+    font-family: 'JetBrains Mono', 'Fira Code', Menlo, Monaco, Consolas, monospace;
+    font-size: 0.8rem;
+    color: var(--p-text-color);
+
+    .d2h-file-header {
+      background: var(--p-surface-100) !important;
+      border-bottom: 1px solid var(--p-surface-border) !important;
+      color: var(--p-text-color) !important;
+    }
+
+    .d2h-file-name,
+    .d2h-tag {
+      color: var(--p-text-color) !important;
+    }
+
+    .d2h-code-line-ctn,
+    .d2h-code-side-line {
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    .d2h-code-linenumber,
+    .d2h-code-side-linenumber {
+      background: var(--p-surface-50) !important;
+      color: var(--p-text-muted-color) !important;
+      border-color: var(--p-surface-border) !important;
+    }
+
+    .d2h-ins {
+      background: rgba(34, 197, 94, 0.15) !important;
+      color: var(--p-text-color) !important;
+    }
+    .d2h-ins.d2h-change {
+      background: rgba(34, 197, 94, 0.25) !important;
+    }
+    .d2h-del {
+      background: rgba(239, 68, 68, 0.15) !important;
+      color: var(--p-text-color) !important;
+    }
+    .d2h-del.d2h-change {
+      background: rgba(239, 68, 68, 0.25) !important;
+    }
+    .d2h-info {
+      background: rgba(59, 130, 246, 0.1) !important;
+      color: var(--p-text-muted-color) !important;
+      border-color: var(--p-surface-border) !important;
+    }
+
+    // Side-by-side layout — outer container scrolls horizontally for wide diffs.
+    .d2h-files-diff {
+      overflow-x: auto;
+    }
+    // Side-by-side table layout — ensure both columns render correctly.
+    .d2h-diff-table {
+      width: 100%;
+      table-layout: fixed;
+    }
+    .d2h-file-side-diff {
+      width: 50%;
+      overflow-x: auto;
+    }
+  }
+
+  // File list (when drawFileList: true)
+  .d2h-file-list-wrapper {
+    background: var(--p-surface-50) !important;
+    border: 1px solid var(--p-surface-border) !important;
+    color: var(--p-text-color) !important;
+
+    .d2h-file-list-header,
+    .d2h-file-list-title,
+    .d2h-file-name {
+      color: var(--p-text-color) !important;
+    }
+  }
+
+  // Dark mode — app uses darkModeSelector: 'system' (see app.config.ts).
+  @media (prefers-color-scheme: dark) {
+    .d2h-wrapper {
+      .d2h-file-header {
+        background: var(--p-surface-800) !important;
+        color: var(--p-text-color) !important;
+        border-bottom-color: var(--p-surface-700) !important;
+      }
+      .d2h-file-name,
+      .d2h-tag {
+        color: var(--p-text-color) !important;
+      }
+      .d2h-code-linenumber,
+      .d2h-code-side-linenumber {
+        background: var(--p-surface-900) !important;
+        color: var(--p-text-muted-color) !important;
+        border-color: var(--p-surface-700) !important;
+      }
+      .d2h-ins {
+        background: rgba(34, 197, 94, 0.28) !important;
+        color: var(--p-text-color) !important;
+      }
+      .d2h-ins.d2h-change {
+        background: rgba(34, 197, 94, 0.42) !important;
+      }
+      .d2h-del {
+        background: rgba(239, 68, 68, 0.28) !important;
+        color: var(--p-text-color) !important;
+      }
+      .d2h-del.d2h-change {
+        background: rgba(239, 68, 68, 0.42) !important;
+      }
+      .d2h-info {
+        background: rgba(59, 130, 246, 0.22) !important;
+        color: var(--p-text-color) !important;
+        border-color: var(--p-surface-700) !important;
+      }
+      .d2h-code-line-prefix {
+        color: var(--p-text-color) !important;
+      }
+    }
+    .d2h-file-list-wrapper {
+      background: var(--p-surface-900) !important;
+      border-color: var(--p-surface-700) !important;
+      color: var(--p-text-color) !important;
+
+      .d2h-file-list-header,
+      .d2h-file-list-title,
+      .d2h-file-name {
+        color: var(--p-text-color) !important;
+      }
+    }
+  }
+}

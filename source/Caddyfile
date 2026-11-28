@@ -1,0 +1,15 @@
+{$DOMAIN} {
+    # API and Swagger go to backend
+    handle /api/* {
+        reverse_proxy backend:8080
+    }
+
+    handle /swagger/* {
+        reverse_proxy backend:8080
+    }
+
+    # Everything else goes to frontend (Angular SPA)
+    handle {
+        reverse_proxy frontend:80
+    }
+}

@@ -1,0 +1,456 @@
+@if (isArchived()) {
+  <div style="background-color: var(--p-yellow-100); border: 1px solid var(--p-yellow-500); border-radius: 6px; padding: 0.75rem 1rem; margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem;">
+    <i class="pi pi-lock" style="color: var(--p-yellow-700);"></i>
+    <span style="color: var(--p-yellow-900); font-weight: 500;">This project is archived and view-only. No changes can be made.</span>
+  </div>
+}
+
+<div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
+  <h2 style="margin: 0;">{{ project()?.name }}</h2>
+  @if (!isArchived()) {
+    <p-button icon="pi pi-cog" severity="secondary" [outlined]="true" [rounded]="true" (onClick)="openEditProject()" pTooltip="Edit project" tooltipPosition="top" />
+    <p-button icon="pi pi-trash" severity="danger" [outlined]="true" [rounded]="true" (onClick)="confirmArchiveProject()" pTooltip="Archive project" tooltipPosition="top" />
+  }
+</div>
+
+<p-confirmDialog />
+
+<div class="filter-toolbar filter-desktop">
+  <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center; flex: 1;">
+    <p-select
+      [options]="statusOptions"
+      [ngModel]="filterStatus()"
+      (ngModelChange)="filterStatus.set($event)"
+      placeholder="Status"
+      optionLabel="label"
+      optionValue="value"
+      [showClear]="true"
+    />
+    <p-select
+      [options]="priorityOptions"
+      [ngModel]="filterPriority()"
+      (ngModelChange)="filterPriority.set($event)"
+      placeholder="Priority"
+      optionLabel="label"
+      optionValue="value"
+      [showClear]="true"
+    />
+    <p-select
+      [options]="milestoneOptions()"
+      [ngModel]="filterMilestoneId()"
+      (ngModelChange)="filterMilestoneId.set($event)"
+      placeholder="Milestone"
+      optionLabel="label"
+      optionValue="value"
+      [showClear]="true"
+    />
+    <input
+      pInputText
+      type="text"
+      placeholder="Search tasks..."
+      [ngModel]="filterSearch()"
+      (ngModelChange)="filterSearch.set($event)"
+    />
+    <p-multiselect
+      [options]="labelOptions()"
+      [ngModel]="filterLabelIds()"
+      (ngModelChange)="filterLabelIds.set($event)"
+      optionLabel="label"
+      optionValue="value"
+      placeholder="Labels"
+      display="chip"
+      [showClear]="true"
+    >
+      <ng-template let-option pTemplate="item">
+        <div style="display: flex; align-items: center; gap: 0.5rem;">
+          <span [style.background-color]="option.color" style="width: 12px; height: 12px; border-radius: 50%; display: inline-block;"></span>
+          <span>{{ option.label }}</span>
+        </div>
+      </ng-template>
+    </p-multiselect>
+  </div>
+  @if (!isArchived()) {
+    <div style="display: flex; gap: 0.75rem; align-items: center; margin-left: auto;">
+      <p-button label="Manage Labels" severity="secondary" (onClick)="openManageLabels()" />
+      <p-button label="Manage Milestones" severity="secondary" (onClick)="openManageMilestones()" />
+      <p-button label="Add Task" (onClick)="openAddTask()" />
+    </div>
+  }
+</div>
+
+<div class="filter-mobile-trigger">
+  <p-button icon="pi pi-filter" label="Filters" severity="secondary" (onClick)="filtersDrawerVisible.set(true)" />
+  @if (!isArchived()) {
+    <p-button label="Add Task" (onClick)="openAddTask()" />
+  }
+</div>
+
+<p-drawer [(visible)]="filtersDrawerVisible" header="Filters" position="left" [style]="{width: '300px'}">
+  <div style="display: flex; flex-direction: column; gap: 1rem;">
+    <p-select [options]="statusOptions" [ngModel]="filterStatus()" (ngModelChange)="filterStatus.set($event)" placeholder="Status" optionLabel="label" optionValue="value" [showClear]="true" [style]="{width: '100%'}" />
+    <p-select [options]="priorityOptions" [ngModel]="filterPriority()" (ngModelChange)="filterPriority.set($event)" placeholder="Priority" optionLabel="label" optionValue="value" [showClear]="true" [style]="{width: '100%'}" />
+    <p-select [options]="milestoneOptions()" [ngModel]="filterMilestoneId()" (ngModelChange)="filterMilestoneId.set($event)" placeholder="Milestone" optionLabel="label" optionValue="value" [showClear]="true" [style]="{width: '100%'}" />
+    <input pInputText type="text" placeholder="Search tasks..." [ngModel]="filterSearch()" (ngModelChange)="filterSearch.set($event)" style="width: 100%;" />
+    <p-multiselect [options]="labelOptions()" [ngModel]="filterLabelIds()" (ngModelChange)="filterLabelIds.set($event)" optionLabel="label" optionValue="value" placeholder="Labels" display="chip" [showClear]="true" [style]="{width: '100%'}">
+      <ng-template let-option pTemplate="item">
+        <div style="display: flex; align-items: center; gap: 0.5rem;">
+          <span [style.background-color]="option.color" style="width: 12px; height: 12px; border-radius: 50%; display: inline-block;"></span>
+          <span>{{ option.label }}</span>
+        </div>
+      </ng-template>
+    </p-multiselect>
+    @if (!isArchived()) {
+      <p-button label="Manage Labels" severity="secondary" (onClick)="openManageLabels()" [style]="{width: '100%'}" />
+      <p-button label="Manage Milestones" severity="secondary" (onClick)="openManageMilestones()" [style]="{width: '100%'}" />
+    }
+  </div>
+</p-drawer>
+
+@if (loading() && treeNodes().length === 0) {
+  <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+    @for (_ of [1,2,3,4,5]; track $index) {
+      <p-skeleton height="2.5rem" />
+    }
+  </div>
+} @else if (!loading() && treeNodes().length === 0) {
+  @if (hasActiveFilters()) {
+    <div style="display: flex; flex-direction: column; align-items: center; padding: 3rem 1rem; gap: 1rem;">
+      <i class="pi pi-filter-slash" style="font-size: 3rem; color: var(--p-text-muted-color);"></i>
+      <p style="color: var(--p-text-muted-color); margin: 0;">No tasks match your filters.</p>
+      <p-button label="Clear filters" severity="secondary" (onClick)="clearFilters()" />
+    </div>
+  } @else {
+    <div style="display: flex; flex-direction: column; align-items: center; padding: 3rem 1rem; gap: 1rem;">
+      <i class="pi pi-inbox" style="font-size: 3rem; color: var(--p-text-muted-color);"></i>
+      <p style="color: var(--p-text-muted-color); margin: 0;">No tasks yet.</p>
+      @if (!isArchived()) {
+        <p-button label="Add your first task" (onClick)="openAddTask()" />
+      }
+    </div>
+  }
+} @else {
+  <p-treeTable [value]="treeNodes()" [loading]="loading()" (onNodeExpand)="onNodeExpand($event)" [rowHover]="true">
+    <ng-template pTemplate="header">
+      <tr>
+        <th>Title</th>
+        <th style="width: 12%">Status</th>
+        <th style="width: 10%">Priority</th>
+        <th class="hide-mobile" style="width: 12%">Milestone</th>
+        <th class="hide-mobile" style="width: 10%">Updated</th>
+        <th style="width: 5%"></th>
+      </tr>
+    </ng-template>
+    <ng-template pTemplate="body" let-rowNode let-rowData="rowData">
+      <tr [ttRow]="rowNode" (click)="onRowClick($event, rowData)" style="cursor: pointer;">
+        <td>
+          <a [href]="'/projects/' + projectSlug() + '/tasks/' + rowData.task_number"
+             target="_blank"
+             (click)="$event.stopPropagation()"
+             pTooltip="Open in new tab"
+             tooltipPosition="top"
+             style="color: var(--p-text-muted-color); margin-right: 0.5rem; font-size: 0.85rem; vertical-align: middle;"
+          ><i class="pi pi-external-link"></i></a>
+          <span style="color: var(--p-text-muted-color); font-size: 0.85rem; margin-right: 0.35rem;">{{ project()?.prefix }}-{{ rowData.task_number }}</span>
+          <span>{{ rowData.title }}</span>
+          @if (!isArchived()) {
+            <i class="pi pi-pen-to-square quick-edit-icon"
+               (click)="openQuickEdit(rowData); $event.stopPropagation()"
+               title="Quick edit"></i>
+          }
+          @for (label of visibleLabels(rowData); track label.id) {
+            <p-tag
+              [value]="label.name"
+              [style]="{'background-color': label.color, 'color': '#fff', 'font-size': '0.75rem', 'margin-left': '0.35rem'}"
+            />
+          }
+          @if (extraLabelCount(rowData) > 0) {
+            <span style="font-size: 0.7rem; color: var(--p-text-muted-color); margin-left: 0.25rem;">
+              +{{ extraLabelCount(rowData) }}
+            </span>
+          }
+          @if (rowData.children_count > 0) {
+            <span class="subtask-badge"
+                  (click)="toggleSubtasks($event, rowData)"
+                  style="margin-left: 0.5rem; font-size: 0.75rem; color: var(--p-primary-color); opacity: 0.6; cursor: pointer; user-select: none;"
+                  pTooltip="Show subtasks"
+                  tooltipPosition="top">
+              ({{ rowData.children_count }})
+            </span>
+          }
+          @if (expandedSubtasks()[rowData.id]; as subtasks) {
+            <div style="margin-top: 0.75rem; margin-left: 2rem; padding-left: 1rem; border-left: 2px solid var(--p-surface-300);">
+              @for (sub of subtasks; track sub.id) {
+                <div style="padding: 0.35rem 0; font-size: 0.85rem; display: flex; align-items: center; gap: 0.5rem; position: relative;">
+                  <i class="pi pi-arrow-down-right" style="color: var(--p-text-muted-color); font-size: 0.75rem;"></i>
+                  <p-tag [value]="sub.status" [severity]="sub.status === 'done' ? 'success' : 'secondary'" style="font-size: 0.7rem;" />
+                  <a [routerLink]="['/projects', projectSlug(), 'tasks', sub.task_number]"
+                     (click)="$event.stopPropagation()"
+                     style="color: var(--p-primary-color); text-decoration: none;">
+                    {{ sub.title }}
+                  </a>
+                </div>
+              } @empty {
+                <div style="padding: 0.25rem 0; font-size: 0.85rem; color: var(--p-text-muted-color);">No subtasks</div>
+              }
+            </div>
+          }
+          @if (loadingSubtasks().has(rowData.id)) {
+            <div style="margin-top: 0.5rem; padding-left: 1.5rem;">
+              <p-skeleton height="1.2rem" width="60%" />
+            </div>
+          }
+        </td>
+        <td>
+          @if (isArchived()) {
+            <p-tag [value]="statusLabel(rowData.status)" [severity]="statusSeverity(rowData.status)" [style]="statusStyle(rowData.status)" />
+          } @else {
+            <p-tag
+              [value]="statusLabel(rowData.status)"
+              [severity]="statusSeverity(rowData.status)"
+              [style]="statusStyle(rowData.status) ?? {'cursor': 'pointer'}"
+              (click)="$event.stopPropagation(); statusPopover.toggle($event)"
+            />
+            <p-popover #statusPopover>
+              <div style="display: flex; flex-direction: column; gap: 0.25rem; min-width: 160px;">
+                @for (opt of statusEditOptions; track opt.value) {
+                  <div
+                    (click)="selectStatus(rowData, opt.value, statusPopover)"
+                    style="padding: 0.5rem 0.75rem; cursor: pointer; border-radius: 6px; display: flex; align-items: center; gap: 0.5rem;"
+                    class="status-option"
+                  >
+                    <p-tag [value]="opt.label" [severity]="statusSeverity(opt.value)" [style]="statusStyle(opt.value)" />
+                  </div>
+                }
+              </div>
+            </p-popover>
+          }
+          @if (rowData.is_blocked) {
+            <p-tag value="Blocked" severity="warn" style="margin-left: 0.35rem;" />
+          }
+        </td>
+        <td>
+          @if (isArchived()) {
+            @if (rowData.priority !== 'none') {
+              <p-tag [value]="priorityLabel(rowData.priority)" [severity]="prioritySeverity(rowData.priority)" />
+            }
+          } @else {
+            @if (rowData.priority !== 'none') {
+              <p-tag
+                [value]="priorityLabel(rowData.priority)"
+                [severity]="prioritySeverity(rowData.priority)"
+                (click)="$event.stopPropagation(); priorityPopover.toggle($event)"
+                style="cursor: pointer;"
+              />
+            } @else {
+              <span
+                (click)="$event.stopPropagation(); priorityPopover.toggle($event)"
+                style="cursor: pointer; color: var(--p-text-muted-color); font-size: 0.85rem;"
+              >—</span>
+            }
+            <p-popover #priorityPopover>
+              <div style="display: flex; flex-direction: column; gap: 0.25rem; min-width: 120px;">
+                @for (opt of priorityEditOptions; track opt.value) {
+                  <div
+                    (click)="selectPriority(rowData, opt.value, priorityPopover)"
+                    style="padding: 0.5rem 0.75rem; cursor: pointer; border-radius: 6px; display: flex; align-items: center; gap: 0.5rem;"
+                    class="priority-option"
+                  >
+                    <p-tag [value]="opt.label" [severity]="prioritySeverity(opt.value)" />
+                  </div>
+                }
+              </div>
+            </p-popover>
+          }
+        </td>
+        <td class="hide-mobile">
+          @if (isArchived()) {
+            <span style="font-size: 0.85rem;">{{ milestoneName(rowData.milestone_id) }}</span>
+          } @else {
+            @if (rowData.milestone_id) {
+              <span
+                (click)="$event.stopPropagation(); milestonePopover.toggle($event)"
+                style="cursor: pointer; font-size: 0.85rem;"
+                pTooltip="Zmień kamień milowy"
+                tooltipPosition="top"
+              >{{ milestoneName(rowData.milestone_id) }}</span>
+            } @else {
+              <span
+                (click)="$event.stopPropagation(); milestonePopover.toggle($event)"
+                style="cursor: pointer; color: var(--p-text-muted-color); font-size: 0.85rem;"
+                pTooltip="Przypisz kamień milowy"
+                tooltipPosition="top"
+              >—</span>
+            }
+            <p-popover #milestonePopover>
+              <div style="display: flex; flex-direction: column; gap: 0.25rem; min-width: 180px; max-height: 240px; overflow-y: auto;">
+                @for (opt of milestoneEditOptions(); track opt.label) {
+                  <div
+                    (click)="selectMilestone(rowData, opt.value, milestonePopover)"
+                    style="padding: 0.5rem 0.75rem; cursor: pointer; border-radius: 6px; font-size: 0.875rem;"
+                    class="milestone-option"
+                  >{{ opt.label }}</div>
+                }
+              </div>
+            </p-popover>
+          }
+        </td>
+        <td class="hide-mobile">{{ rowData.updated_at | date:'dd.MM.yyyy HH:mm' }}</td>
+        <td style="display: flex; justify-content: center;">
+          @if (!isArchived()) {
+            <p-button icon="pi pi-trash" severity="danger" [text]="true" [rounded]="true" (onClick)="confirmDeleteTask(rowData)" pTooltip="Delete task" tooltipPosition="top" />
+          }
+        </td>
+      </tr>
+    </ng-template>
+  </p-treeTable>
+}
+
+<app-slide-panel side="right" [isOpen]="manageLabelsVisible()" title="Manage Labels" size="lg" (closed)="closeManageLabels()">
+  <!-- Add label form -->
+  <div style="display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1rem;">
+    <div style="display: flex; gap: 0.5rem; align-items: center;">
+      <input pInputText [ngModel]="newLabelName()" (ngModelChange)="newLabelName.set($event)" placeholder="Label name" style="flex: 1;" />
+      <p-button label="Add" (onClick)="createLabel()" [disabled]="!newLabelName().trim()" />
+    </div>
+    <div style="display: flex; gap: 0.25rem; flex-wrap: wrap;">
+      @for (c of colorPalette; track c) {
+        <div
+          (click)="newLabelColor.set(c)"
+          [style]="{'background-color': c, 'width': '24px', 'height': '24px', 'border-radius': '4px', 'cursor': 'pointer', 'border': newLabelColor() === c ? '2px solid #000' : '2px solid transparent'}"
+        ></div>
+      }
+    </div>
+  </div>
+
+  <!-- Existing labels list -->
+  @for (label of labels(); track label.id) {
+    <div style="display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0; border-bottom: 1px solid var(--p-surface-200); flex-wrap: wrap;">
+      @if (editingLabelId() === label.id) {
+        <input pInputText [ngModel]="editingLabelName()" (ngModelChange)="editingLabelName.set($event)" style="flex: 1; min-width: 120px;" />
+        <div style="display: flex; gap: 0.25rem; flex-wrap: wrap;">
+          @for (c of colorPalette; track c) {
+            <div
+              (click)="editingLabelColor.set(c)"
+              [style]="{'background-color': c, 'width': '20px', 'height': '20px', 'border-radius': '4px', 'cursor': 'pointer', 'border': editingLabelColor() === c ? '2px solid #000' : '2px solid transparent'}"
+            ></div>
+          }
+        </div>
+        <p-button icon="pi pi-check" (onClick)="saveEditLabel()" [text]="true" />
+        <p-button icon="pi pi-times" (onClick)="cancelEditLabel()" [text]="true" />
+      } @else {
+        <p-tag [value]="label.name" [style]="{'background-color': label.color, 'color': '#fff'}" />
+        <span style="flex: 1;">{{ label.name }}</span>
+        <p-button icon="pi pi-pencil" (onClick)="startEditLabel(label)" [text]="true" />
+        <p-button icon="pi pi-trash" (onClick)="deleteLabel(label.id)" [text]="true" severity="danger" />
+      }
+    </div>
+  } @empty {
+    <p style="color: var(--p-text-muted-color);">No labels yet.</p>
+  }
+</app-slide-panel>
+
+<app-slide-panel side="right" [isOpen]="manageMilestonesVisible()" title="Manage Milestones" size="md" (closed)="closeManageMilestones()">
+  <!-- Add milestone form -->
+  <div style="display: flex; gap: 0.5rem; align-items: center; margin-bottom: 1rem;">
+    <input pInputText [ngModel]="newMilestoneName()" (ngModelChange)="newMilestoneName.set($event)" placeholder="Milestone name" style="flex: 1;" />
+    <p-button label="Add" (onClick)="createMilestone()" [disabled]="!newMilestoneName().trim()" />
+  </div>
+
+  <!-- Existing milestones list (D-24 enriched rows) -->
+  @for (milestone of milestones(); track milestone.id) {
+    <div class="milestone-row"
+         (click)="editingMilestoneId() !== milestone.id ? openMilestoneDetail(milestone) : null"
+         [style.cursor]="editingMilestoneId() === milestone.id ? 'default' : 'pointer'"
+         style="padding: 0.5rem 0.25rem; border-bottom: 1px solid var(--p-surface-200);">
+      @if (editingMilestoneId() === milestone.id) {
+        <div style="display: flex; align-items: center; gap: 0.5rem;">
+          <input pInputText [ngModel]="editingMilestoneName()" (ngModelChange)="editingMilestoneName.set($event)" style="flex: 1;" />
+          <p-button icon="pi pi-check" (onClick)="saveEditMilestone(); $event.stopPropagation()" [text]="true" />
+          <p-button icon="pi pi-times" (onClick)="cancelEditMilestone(); $event.stopPropagation()" [text]="true" />
+        </div>
+      } @else {
+        <!-- Row 1: name + hover actions -->
+        <div style="display: flex; align-items: center; gap: 0.25rem; min-height: 2rem;">
+          <span style="flex: 1; font-weight: 500; font-size: 0.9rem;">{{ milestone.name }}</span>
+          <div class="ms-actions">
+            <p-button icon="pi pi-pencil" (onClick)="startEditMilestone(milestone); $event.stopPropagation()" [text]="true" size="small" />
+            <p-button icon="pi pi-trash" (onClick)="deleteMilestone(milestone.id); $event.stopPropagation()" [text]="true" size="small" severity="danger" />
+          </div>
+        </div>
+        <!-- Row 2: status + progress + count -->
+        <div style="display: flex; align-items: center; gap: 0.5rem; margin-top: 0.3rem;">
+          <p-tag [value]="milestone.status" [severity]="statusSeverity(milestone.status)" [style]="{'font-size': '0.7rem', 'padding': '0.1rem 0.4rem'}" />
+          <p-progressbar [value]="progressPercent(milestone)" [showValue]="false" [style]="{height: '4px', flex: '1'}" />
+          <span style="font-size: 0.75rem; color: var(--p-text-muted-color); white-space: nowrap;">
+            {{ milestone.completed_task_count }}/{{ milestone.task_count }}
+          </span>
+        </div>
+      }
+    </div>
+  } @empty {
+    <p style="color: var(--p-text-muted-color);">No milestones yet.</p>
+  }
+</app-slide-panel>
+
+<app-slide-panel side="right" [isOpen]="editProjectVisible()" title="Edit Project" size="sm" (closed)="closeEditProject()">
+  <div style="display: flex; flex-direction: column; gap: 1rem;">
+    <div>
+      <label for="edit-project-name" style="display: block; margin-bottom: 0.25rem;">Name *</label>
+      <input id="edit-project-name" pInputText [ngModel]="editProjectName()" (ngModelChange)="editProjectName.set($event)" style="width: 100%;" />
+    </div>
+    <div>
+      <label for="edit-project-desc" style="display: block; margin-bottom: 0.25rem;">Description</label>
+      <textarea id="edit-project-desc" pTextarea [ngModel]="editProjectDesc()" (ngModelChange)="editProjectDesc.set($event)" rows="4" style="width: 100%;"></textarea>
+    </div>
+    <div style="display: flex; justify-content: flex-end; gap: 0.5rem;">
+      <p-button label="Cancel" severity="secondary" (onClick)="closeEditProject()" />
+      <p-button label="Save" (onClick)="saveEditProject()" [disabled]="!editProjectName().trim() || editProjectSaving()" [loading]="editProjectSaving()" />
+    </div>
+  </div>
+</app-slide-panel>
+
+<app-slide-panel side="right" [isOpen]="quickEditVisible()" [title]="'Edit: ' + (quickEditTask()?.title ?? '')" size="lg" (closed)="closeQuickEdit()">
+  @if (quickEditTask(); as task) {
+    <app-task-quick-edit
+      [task]="task"
+      [milestones]="milestones()"
+      (saved)="onQuickEditSave($event)"
+      (cancelled)="closeQuickEdit()" />
+  }
+</app-slide-panel>
+
+<app-slide-panel side="right" [isOpen]="addTaskVisible()" title="Add Task" size="sm" (closed)="closeAddTask()">
+  <form [formGroup]="addTaskForm" (ngSubmit)="submitAddTask()">
+    <div style="display: flex; flex-direction: column; gap: 1rem;">
+      <div>
+        <label for="task-title" style="display: block; margin-bottom: 0.25rem;">Title *</label>
+        <input id="task-title" pInputText formControlName="title" style="width: 100%;" />
+      </div>
+      <div>
+        <label for="task-status" style="display: block; margin-bottom: 0.25rem;">Status</label>
+        <p-select id="task-status" formControlName="status" [options]="statusEditOptions" optionLabel="label" optionValue="value" style="width: 100%;" />
+      </div>
+      <div>
+        <label for="task-priority" style="display: block; margin-bottom: 0.25rem;">Priority</label>
+        <p-select id="task-priority" formControlName="priority" [options]="priorityEditOptions" optionLabel="label" optionValue="value" style="width: 100%;" />
+      </div>
+      <div style="display: flex; justify-content: flex-end; gap: 0.5rem;">
+        <p-button label="Cancel" severity="secondary" (onClick)="closeAddTask()" />
+        <p-button label="Create" type="submit" [disabled]="addTaskForm.invalid" />
+      </div>
+    </div>
+  </form>
+</app-slide-panel>
+
+<app-slide-panel
+  side="left"
+  [isOpen]="milestoneDetailVisible()"
+  [title]="'Milestone Detail'"
+  size="lg"
+  (closed)="closeMilestoneDetail()">
+  @if (milestoneDetailVisible() && selectedMilestoneId(); as mid) {
+    <app-milestone-detail
+      [milestoneId]="mid"
+      (updated)="onMilestoneDetailUpdated()" />
+  }
+</app-slide-panel>

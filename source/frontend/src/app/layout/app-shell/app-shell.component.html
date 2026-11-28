@@ -1,0 +1,90 @@
+<div class="app-shell" [class.sidebar-collapsed]="sidebarCollapsed()" [class.sidebar-mobile-open]="sidebarMobileOpen()">
+  @if (layoutService.sidebarVisible()) {
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        @if (!sidebarCollapsed()) {
+          <span class="sidebar-title">{{ appName }}</span>
+        } @else {
+          <span class="sidebar-title-icon">P</span>
+        }
+      </div>
+      <nav class="sidebar-nav">
+        <div class="nav-section-label" [class.sr-only]="sidebarCollapsed()">Navigation</div>
+        <a routerLink="/projects" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" class="nav-item">
+          <i class="pi pi-briefcase"></i>
+          @if (!sidebarCollapsed()) {
+            <span>All Projects</span>
+          }
+        </a>
+        @if (!sidebarCollapsed() && projects().length > 0) {
+          <div class="nav-section-label">Your Projects</div>
+          <div class="project-sublist">
+            @for (p of projects(); track p.id) {
+              <a [routerLink]="['/projects', p.slug]" routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}" class="nav-subitem" [title]="p.name">
+                <span class="project-dot" [style.background-color]="p.status === 'active' ? 'var(--p-green-400)' : 'var(--p-surface-400)'"></span>
+                <span class="subitem-name">{{ p.name }}</span>
+              </a>
+              <a [routerLink]="['/projects', p.slug, 'custom-fields']" routerLinkActive="active" class="nav-subitem nav-subitem-nested" title="Custom Fields">
+                <i class="pi pi-cog" style="font-size: 0.75rem;"></i>
+                <span class="subitem-name">Custom Fields</span>
+              </a>
+              <a [routerLink]="['/projects', p.slug, 'settings', 'api-tokens']" routerLinkActive="active" class="nav-subitem nav-subitem-nested" title="API Tokens">
+                <i class="pi pi-key" style="font-size: 0.75rem;"></i>
+                <span class="subitem-name">API Tokens</span>
+              </a>
+            }
+          </div>
+        }
+        <a routerLink="/settings/api-tokens" routerLinkActive="active" class="nav-item">
+          <i class="pi pi-key"></i>
+          @if (!sidebarCollapsed()) {
+            <span>API Tokens</span>
+          }
+        </a>
+      </nav>
+      <button type="button" class="nav-item install-btn" (click)="openInstallDialog()">
+        <i class="pi pi-download"></i>
+        @if (!sidebarCollapsed()) {
+          <span>Install</span>
+        }
+      </button>
+      <button class="sidebar-toggle" (click)="toggleSidebar()">
+        <i
+          class="pi"
+          [class.pi-chevron-left]="!sidebarCollapsed()"
+          [class.pi-chevron-right]="sidebarCollapsed()"
+        ></i>
+      </button>
+    </aside>
+    <div class="sidebar-backdrop" (click)="closeMobileSidebar()"></div>
+  }
+  <div class="main-content">
+    <header class="topbar">
+      <button class="mobile-menu-btn" (click)="toggleMobileSidebar()">
+        <i class="pi pi-bars"></i>
+      </button>
+      <span class="topbar-title">{{ appName }}</span>
+      <p-button label="Logout" [text]="true" icon="pi pi-sign-out" (onClick)="auth.logout()" />
+    </header>
+    <main class="content">
+      <router-outlet />
+    </main>
+  </div>
+</div>
+@if (panelService.anyOpen()) {
+  <div class="panel-backdrop-overlay" (click)="panelService.closeAll()"></div>
+}
+<p-toast />
+<p-dialog header="Install Planko basics" [(visible)]="installDialogVisible" [modal]="true" [style]="{ width: '640px' }">
+  <p class="install-intro">Copy and paste this into your project — it installs the Planko basics.</p>
+  <div class="setup-section">
+    <div class="setup-section-header">
+      <span>Bootstrap command</span>
+      <p-button label="Copy" icon="pi pi-copy" size="small" [text]="true" (onClick)="copyInstallCommand()" />
+    </div>
+    <pre class="setup-command"><code>{{ installCommand }}</code></pre>
+  </div>
+  <ng-template pTemplate="footer">
+    <p-button label="Close" [text]="true" (onClick)="installDialogVisible = false" />
+  </ng-template>
+</p-dialog>

@@ -1,0 +1,11 @@
+# Environment
+.env
+.env.local
+
+# IDE
+.idea/
+
+# Claude Code / GSD artifacts
+.claude/
+.planning/
+.diffs/

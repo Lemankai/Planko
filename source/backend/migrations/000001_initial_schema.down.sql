@@ -1,0 +1,5 @@
+DROP TABLE IF EXISTS task_history;
+DROP TABLE IF EXISTS tasks;
+DROP TABLE IF EXISTS milestones;
+DROP TABLE IF EXISTS projects;
+DROP EXTENSION IF EXISTS "uuid-ossp";

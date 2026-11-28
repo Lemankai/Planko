@@ -1,0 +1,53 @@
+<p-button
+  icon="pi pi-copy"
+  label="Kopiuj"
+  severity="secondary"
+  size="small"
+  (click)="openPopover($event)"
+/>
+
+<p-popover #popover>
+  <div style="display: flex; flex-direction: column; gap: 0.75rem; min-width: 240px;">
+    <div>
+      <div style="font-weight: 600; font-size: 0.85rem; margin-bottom: 0.5rem;">
+        Pola do skopiowania
+      </div>
+
+      @if (copyableFields().length === 0) {
+        <div style="color: var(--p-text-muted-color); font-style: italic; font-size: 0.85rem;">
+          Brak pól do skopiowania
+        </div>
+      } @else {
+        <div style="display: flex; flex-direction: column; gap: 0.35rem;">
+          @for (field of copyableFields(); track field.key) {
+            <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer; font-size: 0.9rem;">
+              <p-checkbox
+                [binary]="true"
+                [ngModel]="isChecked(field.key)"
+                (ngModelChange)="toggle(field.key)"
+              />
+              <span>{{ field.label }}</span>
+            </label>
+          }
+        </div>
+      }
+    </div>
+
+    <div style="display: flex; gap: 0.5rem; justify-content: flex-end;">
+      <p-button
+        label="Kopiuj jako Textile"
+        severity="primary"
+        size="small"
+        [disabled]="copyableFields().length === 0"
+        (click)="copy('textile')"
+      />
+      <p-button
+        label="Kopiuj jako Markdown"
+        severity="secondary"
+        size="small"
+        [disabled]="copyableFields().length === 0"
+        (click)="copy('markdown')"
+      />
+    </div>
+  </div>
+</p-popover>
